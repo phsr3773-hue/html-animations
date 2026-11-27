@@ -1,0 +1,1773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Avalanche Photodiode (APD): Impact Ionization &amp; Operating Regimes</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #050811;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    /* Strict 16:9 Viewport-Locked Stage */
+    #stage-wrapper {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+    #presentation-stage {
+      aspect-ratio: 16 / 9;
+      width: min(100vw, calc(100vh * (16 / 9)));
+      height: min(100vh, calc(100vw * (9 / 16)));
+      background-color: #0b1120;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 25px 70px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(148, 163, 184, 0.16);
+      display: flex;
+      flex-direction: column;
+    }
+    canvas#apdCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Custom subtle button styling for lecture controls */
+    .ctrl-btn {
+      transition: all 0.15s ease;
+    }
+    .ctrl-btn:active {
+      transform: scale(0.97);
+    }
+  </style>
+</head>
+<body>
+  <div id="stage-wrapper">
+    <div id="presentation-stage">
+      <!-- Top Header Bar (Fixed proportional height ~6.2% of 900px = 56px) -->
+      <header class="w-full h-[6.2%] px-5 bg-slate-950/90 border-b border-slate-800/90 flex items-center justify-between shrink-0 z-10">
+        <div class="flex items-center gap-3">
+          <div class="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_10px_#22d3ee]"></div>
+          <h1 class="text-slate-100 font-bold tracking-tight text-[clamp(12px,1.15vw,19px)]">
+            Avalanche Photodiode (APD): <span class="text-cyan-400 font-semibold">Impact Ionization &amp; Operating Regimes</span>
+          </h1>
+          <span class="hidden sm:inline-block text-[clamp(9px,0.72vw,12px)] mono text-slate-400 bg-slate-900 px-2 py-0.5 rounded border border-slate-800">
+            Reach-Through / SAM Architecture
+          </span>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <!-- Live Quench/Avalanche State Pill -->
+          <div id="statePill" class="mono text-[clamp(9px,0.75vw,12px)] px-2.5 py-1 rounded-md bg-slate-900 border border-slate-700/80 text-slate-300 flex items-center gap-1.5">
+            <span id="stateDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="stateText">READY &bull; V_bias = 0.90 V_br</span>
+          </div>
+
+          <!-- Operating Mode Badge -->
+          <div id="regimeBadge" class="mono font-semibold text-[clamp(10px,0.8vw,13px)] px-3 py-1 rounded-md bg-cyan-950/80 border border-cyan-500/50 text-cyan-300 shadow-[0_0_12px_rgba(34,211,238,0.15)]">
+            LINEAR MODE (V &lt; V_br)
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Canvas Area (~86.5% height) -->
+      <main class="relative w-full h-[86.6%] overflow-hidden">
+        <canvas id="apdCanvas" width="1600" height="780"></canvas>
+      </main>
+
+      <!-- Bottom Interactive Lecture Control Bar (~7.2% height) -->
+      <footer class="w-full h-[7.2%] px-5 bg-slate-950/95 border-t border-slate-800/90 flex items-center justify-between shrink-0 z-10">
+        <!-- Left: Mode Selector -->
+        <div class="flex items-center gap-2">
+          <span class="text-slate-400 text-[clamp(9px,0.75vw,12px)] font-medium mr-1">Regime:</span>
+          <div class="inline-flex rounded-lg bg-slate-900 p-0.5 border border-slate-800">
+            <button id="btnLinear" class="ctrl-btn px-3 py-1 rounded-md text-[clamp(10px,0.78vw,13px)] font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-400/50 shadow-sm">
+              Linear Mode (V &lt; V<sub>br</sub>)
+            </button>
+            <button id="btnGeiger" class="ctrl-btn px-3 py-1 rounded-md text-[clamp(10px,0.78vw,13px)] font-semibold text-slate-400 hover:text-slate-200 border border-transparent">
+              Geiger Mode / SPAD (V &gt; V<sub>br</sub>)
+            </button>
+          </div>
+        </div>
+
+        <!-- Center: Optical Excitation Triggers -->
+        <div class="flex items-center gap-2">
+          <button id="btnFire1" class="ctrl-btn px-3 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-[clamp(10px,0.78vw,13px)] font-semibold flex items-center gap-1.5">
+            <span class="text-emerald-400">&#9889;</span> Fire 1 Photon
+          </button>
+          <button id="btnFire3" class="ctrl-btn px-3 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-[clamp(10px,0.78vw,13px)] font-semibold flex items-center gap-1.5">
+            <span class="text-amber-400">&#9889;&#9889;&#9889;</span> Fire 3-Photon Pulse
+          </button>
+          <button id="btnAuto" class="ctrl-btn px-2.5 py-1 rounded-lg bg-indigo-500/20 text-indigo-300 border border-indigo-400/50 text-[clamp(10px,0.75vw,12px)] font-medium">
+            Auto-Pulse: ON
+          </button>
+        </div>
+
+        <!-- Right: Lecture Presentation Controls -->
+        <div class="flex items-center gap-2">
+          <button id="btnBands" class="ctrl-btn px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-800 text-slate-200 border border-slate-700 text-[clamp(10px,0.75vw,12px)] font-medium">
+            Band Diagram: ON
+          </button>
+          <button id="btnPause" class="ctrl-btn px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 text-[clamp(10px,0.78vw,13px)] font-semibold">
+            Pause
+          </button>
+          <button id="btnStep" class="ctrl-btn px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-cyan-300 border border-slate-700 mono text-[clamp(10px,0.75vw,12px)] font-semibold" title="Advance simulation by one time step">
+            Step +dt
+          </button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * AVALANCHE PHOTODIODE (APD) INTERACTIVE LECTURE SIMULATION
+     * Logical Coordinate Space: 1600 x 780 inside 1600 x 900 (16:9) stage
+     * ============================================================================
+     */
+
+    const canvas = document.getElementById('apdCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // Logical canvas dimensions (1600 x 780 main viewport; header 56 + canvas 780 + footer 64 = 900 -> exact 16:9)
+    const W = 1600;
+    const H = 780;
+
+    // UI DOM elements
+    const btnLinear = document.getElementById('btnLinear');
+    const btnGeiger = document.getElementById('btnGeiger');
+    const btnFire1 = document.getElementById('btnFire1');
+    const btnFire3 = document.getElementById('btnFire3');
+    const btnAuto = document.getElementById('btnAuto');
+    const btnBands = document.getElementById('btnBands');
+    const btnPause = document.getElementById('btnPause');
+    const btnStep = document.getElementById('btnStep');
+    const regimeBadge = document.getElementById('regimeBadge');
+    const statePill = document.getElementById('statePill');
+    const stateDot = document.getElementById('stateDot');
+    const stateText = document.getElementById('stateText');
+
+    // Simulation Configuration & Physics State
+    const sim = {
+      mode: 'linear',        // 'linear' (V < V_br) or 'geiger' (V > V_br)
+      paused: false,
+      autoPulse: true,
+      showBands: true,
+      time: 0,
+      autoTimer: 0.6,
+      autoPattern: 0,        // Alternates 1 photon and 3-photon pulse in auto mode
+
+      // Bias & SPAD Quenching Dynamics
+      V_br: 100,             // Breakdown voltage (normalized V)
+      V_nominal_linear: 88,  // 0.88 V_br -> Gain M ~ 14
+      V_nominal_geiger: 112, // 1.12 V_br -> Overbias V_ex = +12%
+      V_quench: 82,          // Dropped below V_br during quenching
+      V_diode: 88,           // Instantaneous reverse voltage across diode
+
+      // SPAD state machine: 'ARMED' | 'AVALANCHE' | 'QUENCHING' | 'DEAD_TIME'
+      spadState: 'ARMED',
+      spadTimer: 0,
+      avalancheCarrierCount: 0,
+
+      // Entities
+      photons: [],
+      electrons: [],
+      holes: [],
+      flashes: [],
+
+      // Telemetry & Oscilloscope Trace
+      instantCurrent: 0,     // Smoothed photocurrent / voltage signal
+      rawChargeCollected: 0,
+      traceHistory: new Array(280).fill(0),
+      traceVdiode: new Array(280).fill(88),
+      lastPulseGain: 0,
+      activeCascadeSpawned: 0
+    };
+
+    // Layout Geometry Constants (Logical 1600 x 780)
+    const layout = {
+      // Left/Center Main Stage (~68% width = 1088px)
+      leftX: 24,
+      leftW: 1060,
+
+      // APD Cross-Section Box
+      apdX: 60,
+      apdY: 84,
+      apdW: 980,
+      apdH: 292,
+
+      // APD Layer X Boundaries (inside apdX .. apdX + apdW)
+      // p+ contact | Absorption (pi) | High-Field Multiplication (p - n+) | n+ contact
+      x_pPlusEnd: 60 + 95,       // 155
+      x_absEnd: 60 + 575,        // 635  (Width = 480px)
+      x_multEnd: 60 + 885,       // 945  (Width = 310px)
+      x_nPlusEnd: 60 + 980,      // 1040 (Width = 95px)
+
+      // External Bias & Load/Quench Circuit Box (below/right of APD contacts)
+      cktY: 392,
+      cktH: 72,
+
+      // Band Diagram & E-Field Sub-panel (bottom left)
+      bandX: 60,
+      bandY: 482,
+      bandW: 980,
+      bandH: 274,
+
+      // Right Analytical & Comparison Panel (~32% width)
+      rightX: 1106,
+      rightW: 470,
+      scopeY: 22,
+      scopeH: 232,
+      gainY: 268,
+      gainH: 236,
+      tableY: 518,
+      tableH: 238
+    };
+
+    // ============================================================================
+    // PARTICLE & PHOTON SPAWNING LOGIC
+    // ============================================================================
+
+    function firePhotons(count) {
+      // In Geiger mode, if detector is currently in dead time or quenching, photons still enter
+      // absorption region, illustrating dead-time blindness if V_diode < V_br!
+      const baseY = layout.apdY + layout.apdH * 0.5;
+      const spread = count === 1 ? 0 : 42;
+
+      if (sim.mode === 'linear') {
+        sim.activeCascadeSpawned = 0;
+      }
+
+      for (let i = 0; i < count; i++) {
+        const offsetY = count === 1 ? 0 : (i - (count - 1) / 2) * spread;
+        const delayX = i * 26;
+        // Target absorption depth inside pi region
+        const absorbX = layout.x_pPlusEnd + 110 + Math.random() * 210;
+        sim.photons.push({
+          x: layout.apdX - 42 - delayX,
+          y: baseY + offsetY,
+          targetX: absorbX,
+          vx: 440,
+          phase: Math.random() * Math.PI * 2,
+          absorbed: false,
+          alpha: 1
+        });
+      }
+    }
+
+    function spawnEHPair(x, y, generation, isPrimary = false) {
+      // Cap total simultaneous particles for crisp 60fps rendering while visually saturating
+      const maxParticles = sim.mode === 'geiger' ? 165 : 95;
+      if (sim.electrons.length + sim.holes.length > maxParticles) return;
+
+      sim.activeCascadeSpawned++;
+
+      // Electron drifts RIGHT (+x) toward n+ cathode
+      sim.electrons.push({
+        x: x,
+        y: y,
+        vx: isPrimary ? 150 : 210 + Math.random() * 50,
+        vy: (Math.random() - 0.5) * 34,
+        energy: isPrimary ? 0.15 : 0.25, // Normalized kinetic energy [0..1.2], ionizes > 1.0
+        gen: generation,
+        ionizations: 0,
+        trail: [],
+        alive: true
+      });
+
+      // Hole drifts LEFT (-x) toward p+ anode
+      sim.holes.push({
+        x: x,
+        y: y,
+        vx: -(125 + Math.random() * 35),
+        vy: (Math.random() - 0.5) * 28,
+        energy: 0.1,
+        gen: generation,
+        ionizations: 0,
+        trail: [],
+        alive: true
+      });
+    }
+
+    function spawnIonizationFlash(x, y, isGeiger) {
+      if (sim.flashes.length > 75) return;
+      sim.flashes.push({
+        x,
+        y,
+        r: 3,
+        maxR: isGeiger ? 24 : 18,
+        alpha: 1.0,
+        isGeiger
+      });
+    }
+
+    // ============================================================================
+    // PHYSICS & TIME-STEP UPDATE
+    // ============================================================================
+
+    function updatePhysics(dt) {
+      sim.time += dt;
+
+      // Auto-pulse scheduler for effortless classroom lecturing
+      if (sim.autoPulse) {
+        sim.autoTimer -= dt;
+        if (sim.autoTimer <= 0) {
+          if (sim.mode === 'linear') {
+            // Alternate 1-photon and 3-photon pulse to show linear proportionality!
+            const count = (sim.autoPattern % 2 === 0) ? 1 : 3;
+            firePhotons(count);
+            sim.autoPattern++;
+            sim.autoTimer = 2.65;
+          } else {
+            // In Geiger mode, fire 1 photon or 3 photons once armed
+            if (sim.spadState === 'ARMED') {
+              const count = (sim.autoPattern % 2 === 0) ? 1 : 3;
+              firePhotons(count);
+              sim.autoPattern++;
+              sim.autoTimer = 3.3;
+            } else {
+              sim.autoTimer = 0.25;
+            }
+          }
+        }
+      }
+
+      // 1. Update SPAD Bias / Quenching State Machine
+      if (sim.mode === 'linear') {
+        sim.V_diode += (sim.V_nominal_linear - sim.V_diode) * Math.min(1, dt * 10);
+        sim.spadState = 'LINEAR';
+      } else {
+        if (sim.spadState === 'ARMED') {
+          sim.V_diode += (sim.V_nominal_geiger - sim.V_diode) * Math.min(1, dt * 10);
+        } else if (sim.spadState === 'AVALANCHE') {
+          sim.spadTimer += dt;
+          // Self-sustaining runaway avalanche builds macroscopic current for ~0.48s
+          if (sim.spadTimer > 0.48) {
+            sim.spadState = 'QUENCHING';
+            sim.spadTimer = 0;
+          }
+        } else if (sim.spadState === 'QUENCHING') {
+          sim.spadTimer += dt;
+          // Active/Passive quench drops V_diode below V_br (to 82V), halting impact ionization
+          sim.V_diode += (sim.V_quench - sim.V_diode) * Math.min(1, dt * 16);
+          if (sim.spadTimer > 0.35) {
+            sim.spadState = 'DEAD_TIME';
+            sim.spadTimer = 0;
+          }
+        } else if (sim.spadState === 'DEAD_TIME') {
+          sim.spadTimer += dt;
+          // Exponential RC recharge back above V_br
+          const recoverProgress = Math.min(1, sim.spadTimer / 0.85);
+          sim.V_diode = sim.V_quench + (sim.V_nominal_geiger - sim.V_quench) * (1 - Math.exp(-3.5 * recoverProgress)) / (1 - Math.exp(-3.5));
+          if (recoverProgress >= 1) {
+            sim.V_diode = sim.V_nominal_geiger;
+            sim.spadState = 'ARMED';
+            sim.spadTimer = 0;
+          }
+        }
+      }
+
+      // Effective normalized field factor
+      const overBreakdown = sim.V_diode > sim.V_br;
+      const fieldStrength = overBreakdown
+        ? 1.48
+        : (sim.V_diode < 85 ? 0.35 : 0.92);
+
+      // 2. Update Photons
+      for (let i = sim.photons.length - 1; i >= 0; i--) {
+        const p = sim.photons[i];
+        p.x += p.vx * dt;
+        p.phase += 26 * dt;
+
+        if (!p.absorbed && p.x >= p.targetX) {
+          p.absorbed = true;
+          spawnIonizationFlash(p.x, p.y, false);
+          spawnEHPair(p.x, p.y, 0, true);
+        }
+        if (p.absorbed) {
+          p.alpha -= dt * 7;
+          if (p.alpha <= 0) sim.photons.splice(i, 1);
+        }
+      }
+
+      // 3. Update Electrons (Drifting Right: Absorption -> Multiplication -> n+ Contact)
+      let currentThisStep = 0;
+
+      for (let i = sim.electrons.length - 1; i >= 0; i--) {
+        const e = sim.electrons[i];
+        e.trail.push({ x: e.x, y: e.y });
+        if (e.trail.length > 10) e.trail.shift();
+
+        const inMultZone = e.x >= layout.x_absEnd && e.x <= layout.x_multEnd;
+
+        if (inMultZone) {
+          // High electric field accelerates electron rapidly
+          const accel = 460 * fieldStrength;
+          e.vx = Math.min(540 * fieldStrength, e.vx + accel * dt);
+          e.energy += (1.75 * fieldStrength) * dt;
+
+          // Impact Ionization Check when kinetic energy exceeds threshold E_th
+          if (e.energy >= 1.0) {
+            const canIonizeLinear = (sim.mode === 'linear' && e.gen < 3 && e.ionizations < 2);
+            const canIonizeGeiger = (sim.mode === 'geiger' && overBreakdown);
+
+            if (canIonizeLinear || canIonizeGeiger) {
+              // Trigger Geiger avalanche state on first multiplication event
+              if (sim.mode === 'geiger' && sim.spadState === 'ARMED') {
+                sim.spadState = 'AVALANCHE';
+                sim.spadTimer = 0;
+              }
+
+              // Impact ionization collision!
+              e.energy = 0.12; // Loses kinetic energy to create new e-h pair
+              e.vx *= 0.58;
+              e.ionizations++;
+              spawnIonizationFlash(e.x, e.y, overBreakdown);
+
+              const dy = (Math.random() > 0.5 ? 1 : -1) * (10 + Math.random() * 14);
+              const newY = Math.max(layout.apdY + 26, Math.min(layout.apdY + layout.apdH - 26, e.y + dy));
+              spawnEHPair(e.x, newY, e.gen + 1, false);
+            } else {
+              // Below breakdown (e.g. quenched) or max linear generation reached
+              e.energy = 0.72;
+            }
+          }
+        } else {
+          // Moderate drift field in absorption zone
+          e.vx += (210 - e.vx) * Math.min(1, dt * 6);
+          e.energy = Math.max(0.15, e.energy - 0.5 * dt);
+        }
+
+        e.x += e.vx * dt;
+        e.y += e.vy * dt;
+        e.vy *= 0.96;
+
+        // Keep inside vertical device bounds
+        if (e.y < layout.apdY + 22) { e.y = layout.apdY + 22; e.vy = Math.abs(e.vy); }
+        if (e.y > layout.apdY + layout.apdH - 22) { e.y = layout.apdY + layout.apdH - 22; e.vy = -Math.abs(e.vy); }
+
+        // Collected at n+ Cathode
+        if (e.x >= layout.x_multEnd + 16) {
+          currentThisStep += 1.0;
+          sim.electrons.splice(i, 1);
+        }
+      }
+
+      // 4. Update Holes (Drifting Left: Multiplication/Absorption -> p+ Anode)
+      for (let i = sim.holes.length - 1; i >= 0; i--) {
+        const h = sim.holes[i];
+        h.trail.push({ x: h.x, y: h.y });
+        if (h.trail.length > 8) h.trail.shift();
+
+        const inMultZone = h.x >= layout.x_absEnd && h.x <= layout.x_multEnd;
+
+        if (inMultZone && overBreakdown) {
+          // In Geiger mode (V > V_br), holes ALSO gain enough energy to impact-ionize!
+          // (Key physics insight: bidirectional electron+hole feedback makes breakdown self-sustaining!)
+          h.vx = Math.max(-360, h.vx - 260 * dt);
+          h.energy += 1.35 * dt;
+          if (h.energy >= 1.0) {
+            h.energy = 0.15;
+            h.vx *= 0.6;
+            spawnIonizationFlash(h.x, h.y, true);
+            const dy = (Math.random() > 0.5 ? 1 : -1) * (10 + Math.random() * 14);
+            const newY = Math.max(layout.apdY + 26, Math.min(layout.apdY + layout.apdH - 26, h.y + dy));
+            spawnEHPair(h.x, newY, h.gen + 1, false);
+          }
+        } else {
+          h.vx += (-155 - h.vx) * Math.min(1, dt * 6);
+          h.energy = Math.max(0.1, h.energy - 0.5 * dt);
+        }
+
+        h.x += h.vx * dt;
+        h.y += h.vy * dt;
+        h.vy *= 0.96;
+
+        if (h.y < layout.apdY + 22) { h.y = layout.apdY + 22; h.vy = Math.abs(h.vy); }
+        if (h.y > layout.apdY + layout.apdH - 22) { h.y = layout.apdY + layout.apdH - 22; h.vy = -Math.abs(h.vy); }
+
+        // Collected at p+ Anode
+        if (h.x <= layout.x_pPlusEnd - 12) {
+          currentThisStep += 0.65;
+          sim.holes.splice(i, 1);
+        }
+      }
+
+      // 5. Update Ionization Flashes
+      for (let i = sim.flashes.length - 1; i >= 0; i--) {
+        const f = sim.flashes[i];
+        f.r += (f.maxR - f.r) * Math.min(1, dt * 14);
+        f.alpha -= dt * 3.2;
+        if (f.alpha <= 0) sim.flashes.splice(i, 1);
+      }
+
+      // 6. Compute Instantaneous Output Pulse Signal & Update Oscilloscope
+      let targetSignal = currentThisStep * 0.048;
+      if (sim.mode === 'geiger' && sim.spadState === 'AVALANCHE') {
+        // Macroscopic saturated digital pulse in Geiger mode
+        targetSignal = Math.max(targetSignal, 0.92);
+      }
+      // Smooth RC filter response of readout electronics
+      const riseRate = targetSignal > sim.instantCurrent ? 22 : 9.5;
+      sim.instantCurrent += (targetSignal - sim.instantCurrent) * Math.min(1, dt * riseRate);
+      sim.instantCurrent = Math.min(1.0, sim.instantCurrent);
+
+      // Push to scrolling oscilloscope buffer (~60Hz sample rate)
+      sim.traceHistory.push(sim.instantCurrent);
+      sim.traceHistory.shift();
+      sim.traceVdiode.push(sim.V_diode);
+      sim.traceVdiode.shift();
+
+      updateStatusPill();
+    }
+
+    function updateStatusPill() {
+      if (sim.mode === 'linear') {
+        stateDot.className = 'w-2 h-2 rounded-full bg-cyan-400';
+        const activeCount = sim.electrons.length + sim.holes.length;
+        stateText.textContent = activeCount > 0
+          ? `MULTIPLYING • V_bias = 0.88 V_br • Active Carriers: ${activeCount}`
+          : `LINEAR STANDBY • V_bias = 0.88 V_br (Gain M ≈ 15)`;
+      } else {
+        if (sim.spadState === 'ARMED') {
+          stateDot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]';
+          stateText.textContent = `SPAD ARMED • V_bias = 1.12 V_br (+12% Overbias)`;
+        } else if (sim.spadState === 'AVALANCHE') {
+          stateDot.className = 'w-2 h-2 rounded-full bg-rose-500 animate-ping';
+          stateText.textContent = `GEIGER DISCHARGE! Runaway e⁻/h⁺ Avalanche`;
+        } else if (sim.spadState === 'QUENCHING') {
+          stateDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          stateText.textContent = `ACTIVE QUENCH • Dropping V_diode < V_br`;
+        } else {
+          stateDot.className = 'w-2 h-2 rounded-full bg-slate-400';
+          stateText.textContent = `DEAD TIME RESET • Recharging V_diode → 1.12 V_br`;
+        }
+      }
+    }
+
+    // ============================================================================
+    // RENDERING ROUTINES
+    // ============================================================================
+
+    function drawBackgroundGrid() {
+      ctx.fillStyle = '#0b1120';
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle engineering grid
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.045)';
+      ctx.lineWidth = 1;
+      const step = 40;
+      for (let x = 0; x <= W; x += step) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, H);
+        ctx.stroke();
+      }
+      for (let y = 0; y <= H; y += step) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+      }
+    }
+
+    function drawAPDSchematic() {
+      const { apdX, apdY, apdW, apdH, x_pPlusEnd, x_absEnd, x_multEnd, x_nPlusEnd } = layout;
+
+      // Section Header Label
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '700 15px Inter, sans-serif';
+      ctx.fillText('1. SEPARATE ABSORPTION & MULTIPLICATION (SAM) APD CROSS-SECTION', apdX, 34);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '400 12.5px Inter, sans-serif';
+      ctx.fillText(
+        sim.mode === 'linear'
+          ? 'Reverse bias V < V_br: Only electrons impact-ionize → finite, linear gain proportional to incident photon flux.'
+          : 'Reverse bias V > V_br: Both electrons & holes impact-ionize → self-sustaining Geiger breakdown + quenching reset.',
+        apdX, 54
+      );
+
+      // Incoming Optical Aperture Arrow (Left side)
+      ctx.save();
+      ctx.fillStyle = '#34d399';
+      ctx.font = '600 12px "JetBrains Mono", monospace';
+      ctx.fillText('Incident Photons', 8, apdY + apdH * 0.5 - 38);
+      ctx.fillStyle = '#6ee7b7';
+      ctx.font = '500 11.5px "JetBrains Mono", monospace';
+      ctx.fillText('hν ≥ E_g', 22, apdY + apdH * 0.5 - 22);
+      ctx.restore();
+
+      // Main Semiconductor Substrate Rounded Container
+      ctx.save();
+      roundRect(ctx, apdX, apdY, apdW, apdH, 12);
+      ctx.clip();
+
+      // Region 1: p+ Contact (Anode)
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(apdX, apdY, x_pPlusEnd - apdX, apdH);
+
+      // Region 2: Absorption Region (lightly doped pi / i-layer)
+      const absGrad = ctx.createLinearGradient(x_pPlusEnd, apdY, x_absEnd, apdY);
+      absGrad.addColorStop(0, '#0f172a');
+      absGrad.addColorStop(1, '#132038');
+      ctx.fillStyle = absGrad;
+      ctx.fillRect(x_pPlusEnd, apdY, x_absEnd - x_pPlusEnd, apdH);
+
+      // Region 3: High-Field Multiplication Region (p - n+ avalanche zone)
+      const isGeigerAvalanche = (sim.mode === 'geiger' && sim.spadState === 'AVALANCHE');
+      const isQuenched = (sim.mode === 'geiger' && (sim.spadState === 'QUENCHING' || sim.spadState === 'DEAD_TIME'));
+
+      const multGrad = ctx.createLinearGradient(x_absEnd, apdY, x_multEnd, apdY);
+      if (isGeigerAvalanche) {
+        multGrad.addColorStop(0, 'rgba(244, 63, 94, 0.16)');
+        multGrad.addColorStop(0.65, 'rgba(244, 63, 94, 0.36)');
+        multGrad.addColorStop(1, 'rgba(251, 113, 133, 0.45)');
+      } else if (isQuenched) {
+        multGrad.addColorStop(0, 'rgba(100, 116, 139, 0.12)');
+        multGrad.addColorStop(1, 'rgba(100, 116, 139, 0.22)');
+      } else if (sim.mode === 'geiger') {
+        multGrad.addColorStop(0, 'rgba(244, 63, 94, 0.10)');
+        multGrad.addColorStop(0.7, 'rgba(244, 63, 94, 0.24)');
+        multGrad.addColorStop(1, 'rgba(244, 63, 94, 0.32)');
+      } else {
+        multGrad.addColorStop(0, 'rgba(56, 189, 248, 0.08)');
+        multGrad.addColorStop(0.7, 'rgba(56, 189, 248, 0.20)');
+        multGrad.addColorStop(1, 'rgba(56, 189, 248, 0.28)');
+      }
+      ctx.fillStyle = multGrad;
+      ctx.fillRect(x_absEnd, apdY, x_multEnd - x_absEnd, apdH);
+
+      // Region 4: n+ Contact (Cathode)
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(x_multEnd, apdY, x_nPlusEnd - x_multEnd, apdH);
+
+      // Guard Rings (Top & Bottom edges of Multiplication Zone)
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.18)';
+      ctx.fillRect(x_absEnd + 10, apdY, x_multEnd - x_absEnd - 10, 16);
+      ctx.fillRect(x_absEnd + 10, apdY + apdH - 16, x_multEnd - x_absEnd - 10, 16);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '500 10px "JetBrains Mono", monospace';
+      ctx.fillText('Guard Ring (prevents edge breakdown)', x_absEnd + 46, apdY + 11.5);
+
+      // Electric Field Vector Arrows inside Device
+      drawFieldVectors(x_pPlusEnd, x_absEnd, x_multEnd, apdY, apdH, isQuenched);
+
+      // Vertical Region Dividers
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.32)';
+      ctx.setLineDash([5, 5]);
+      ctx.lineWidth = 1.2;
+      [x_pPlusEnd, x_absEnd, x_multEnd].forEach(xLine => {
+        ctx.beginPath();
+        ctx.moveTo(xLine, apdY);
+        ctx.lineTo(xLine, apdY + apdH);
+        ctx.stroke();
+      });
+      ctx.setLineDash([]);
+
+      // Region Headers & Doping Labels
+      ctx.textAlign = 'center';
+
+      // p+ Anode
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = '700 14px "JetBrains Mono", monospace';
+      ctx.fillText('p⁺', (apdX + x_pPlusEnd) / 2, apdY + 34);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '600 11px Inter, sans-serif';
+      ctx.fillText('Anode', (apdX + x_pPlusEnd) / 2, apdY + 51);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillText('(-)', (apdX + x_pPlusEnd) / 2, apdY + apdH - 14);
+
+      // Absorption Layer
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '700 13.5px Inter, sans-serif';
+      ctx.fillText('Absorption Region (π / i-layer)', (x_pPlusEnd + x_absEnd) / 2, apdY + 34);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '11.5px Inter, sans-serif';
+      ctx.fillText('Wide depletion zone • Photon absorption → e⁻–h⁺ pair generation', (x_pPlusEnd + x_absEnd) / 2, apdY + 52);
+
+      // Multiplication Layer
+      ctx.fillStyle = sim.mode === 'geiger' ? '#fda4af' : '#7dd3fc';
+      ctx.font = '700 13.5px Inter, sans-serif';
+      ctx.fillText('Multiplication Region (p–n⁺)', (x_absEnd + x_multEnd) / 2, apdY + 34);
+      ctx.fillStyle = sim.mode === 'geiger' ? '#fecdd3' : '#bae6fd';
+      ctx.font = '11px Inter, sans-serif';
+      ctx.fillText('High E-field • Impact ionization', (x_absEnd + x_multEnd) / 2, apdY + 52);
+
+      // n+ Cathode
+      ctx.fillStyle = '#22d3ee';
+      ctx.font = '700 14px "JetBrains Mono", monospace';
+      ctx.fillText('n⁺', (x_multEnd + x_nPlusEnd) / 2, apdY + 34);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '600 11px Inter, sans-serif';
+      ctx.fillText('Cathode', (x_multEnd + x_nPlusEnd) / 2, apdY + 51);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillText('(+V)', (x_multEnd + x_nPlusEnd) / 2, apdY + apdH - 14);
+
+      ctx.textAlign = 'left';
+      ctx.restore();
+
+      // Outer Border of APD Semiconductor Block
+      ctx.strokeStyle = isGeigerAvalanche
+        ? 'rgba(244, 63, 94, 0.85)'
+        : (sim.mode === 'geiger' ? 'rgba(244, 63, 94, 0.45)' : 'rgba(56, 189, 248, 0.45)');
+      ctx.lineWidth = isGeigerAvalanche ? 2.5 : 1.75;
+      roundRect(ctx, apdX, apdY, apdW, apdH, 12);
+      ctx.stroke();
+
+      // Draw External Reverse Bias & Load / Quenching Circuit beneath APD
+      drawExternalCircuit();
+    }
+
+    function drawFieldVectors(xAbsStart, xAbsEnd, xMultEnd, yTop, h, isQuenched) {
+      // Electric field points from n+ (right, +) to p+ (left, -)
+      const rows = [yTop + 82, yTop + h - 42];
+      ctx.save();
+
+      // Moderate E-field arrows in absorption zone
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+      ctx.lineWidth = 1.5;
+      rows.forEach(y => {
+        for (let x = xAbsStart + 65; x < xAbsEnd - 40; x += 130) {
+          drawArrow(ctx, x + 36, y, x, y, 5);
+        }
+      });
+
+      // Strong E-field arrows in multiplication zone
+      const multColor = isQuenched
+        ? 'rgba(148, 163, 184, 0.28)'
+        : (sim.mode === 'geiger' ? 'rgba(251, 113, 133, 0.48)' : 'rgba(56, 189, 248, 0.42)');
+      ctx.strokeStyle = multColor;
+      ctx.fillStyle = multColor;
+      ctx.lineWidth = 2.2;
+      rows.forEach(y => {
+        for (let x = xAbsEnd + 28; x < xMultEnd - 35; x += 68) {
+          drawArrow(ctx, x + 44, y, x, y, 6);
+        }
+      });
+
+      ctx.fillStyle = multColor;
+      ctx.font = '600 10.5px "JetBrains Mono", monospace';
+      ctx.fillText(isQuenched ? 'E-field reduced (< E_br)' : '← High E-field (10⁵ V/cm)', xAbsEnd + 74, yTop + h - 22);
+      ctx.restore();
+    }
+
+    function drawExternalCircuit() {
+      const { apdX, apdY, apdW, apdH, x_pPlusEnd, x_multEnd, x_nPlusEnd, cktY, cktH } = layout;
+      const anodeX = (apdX + x_pPlusEnd) / 2;
+      const cathodeX = (x_multEnd + x_nPlusEnd) / 2;
+      const midY = cktY + cktH / 2;
+
+      ctx.save();
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 2;
+
+      // Left wire down from p+ anode
+      ctx.beginPath();
+      ctx.moveTo(anodeX, apdY + apdH);
+      ctx.lineTo(anodeX, midY);
+      ctx.lineTo(anodeX + 190, midY);
+      ctx.stroke();
+
+      // Load / Quench Resistor R_L or Active Quench Box (Left-center)
+      const qBoxX = anodeX + 190;
+      const qBoxW = 210;
+      const qBoxH = 38;
+      const isQuenching = (sim.mode === 'geiger' && (sim.spadState === 'QUENCHING' || sim.spadState === 'DEAD_TIME'));
+
+      ctx.fillStyle = isQuenching ? 'rgba(245, 158, 11, 0.18)' : '#0f172a';
+      ctx.strokeStyle = isQuenching ? '#fbbf24' : '#475569';
+      ctx.lineWidth = 1.6;
+      roundRect(ctx, qBoxX, midY - qBoxH / 2, qBoxW, qBoxH, 7);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = isQuenching ? '#fcd34d' : '#cbd5e1';
+      ctx.font = '600 11.5px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(
+        sim.mode === 'linear' ? 'Load Resistor R_L → V_out' : 'Quench Circuit R_Q (Reset)',
+        qBoxX + qBoxW / 2,
+        midY + 4
+      );
+
+      // Middle wire to Reverse Bias Supply
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(qBoxX + qBoxW, midY);
+      ctx.lineTo(qBoxX + qBoxW + 140, midY);
+      ctx.stroke();
+
+      // Reverse Bias Voltage Source Box
+      const vBoxX = qBoxX + qBoxW + 140;
+      const vBoxW = 240;
+      const vBoxH = 42;
+      const vAccent = sim.mode === 'geiger' ? '#fb7185' : '#38bdf8';
+
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = vAccent;
+      ctx.lineWidth = 1.8;
+      roundRect(ctx, vBoxX, midY - vBoxH / 2, vBoxW, vBoxH, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = vAccent;
+      ctx.font = '700 12px "JetBrains Mono", monospace';
+      ctx.fillText(
+        `Reverse Bias: V = ${sim.V_diode.toFixed(0)}V (${(sim.V_diode / sim.V_br).toFixed(2)} V_br)`,
+        vBoxX + vBoxW / 2,
+        midY + 4
+      );
+
+      // Right wire up to n+ cathode
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(vBoxX + vBoxW, midY);
+      ctx.lineTo(cathodeX, midY);
+      ctx.lineTo(cathodeX, apdY + apdH);
+      ctx.stroke();
+
+      // Current flow indicator dots along circuit when current > 0.04
+      if (sim.instantCurrent > 0.04) {
+        const pulseAlpha = Math.min(1, sim.instantCurrent * 1.3);
+        ctx.fillStyle = sim.mode === 'geiger'
+          ? `rgba(251, 113, 133, ${pulseAlpha})`
+          : `rgba(34, 211, 238, ${pulseAlpha})`;
+        const offset = (sim.time * 180) % 60;
+        for (let x = anodeX + 20 + offset; x < cathodeX - 20; x += 60) {
+          if ((x > qBoxX && x < qBoxX + qBoxW) || (x > vBoxX && x < vBoxX + vBoxW)) continue;
+          ctx.beginPath();
+          ctx.arc(x, midY, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.textAlign = 'left';
+      ctx.restore();
+    }
+
+    function drawPhotonsAndCarriers() {
+      const { apdY, apdH } = layout;
+
+      // 1. Draw Incoming Photon Wavepackets
+      sim.photons.forEach(p => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 2.4;
+        ctx.shadowColor = '#10b981';
+        ctx.shadowBlur = 10;
+
+        ctx.beginPath();
+        const len = 46;
+        for (let dx = -len; dx <= 0; dx += 2) {
+          const env = Math.exp(-Math.pow((dx + len / 2) / 15, 2));
+          const wy = p.y + Math.sin(dx * 0.42 - p.phase) * 9 * env;
+          if (dx === -len) ctx.moveTo(p.x + dx, wy);
+          else ctx.lineTo(p.x + dx, wy);
+        }
+        ctx.stroke();
+
+        // Photon head dot
+        ctx.fillStyle = '#a7f3d0';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // 2. Draw Impact Ionization Flashes
+      sim.flashes.forEach(f => {
+        ctx.save();
+        const color = f.isGeiger ? '251, 113, 133' : '250, 204, 21';
+        const grad = ctx.createRadialGradient(f.x, f.y, 1, f.x, f.y, f.r);
+        grad.addColorStop(0, `rgba(255, 255, 255, ${f.alpha})`);
+        grad.addColorStop(0.45, `rgba(${color}, ${f.alpha * 0.85})`);
+        grad.addColorStop(1, `rgba(${color}, 0)`);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // 3. Draw Holes (Amber/Orange glowing circles drifting LEFT toward p+)
+      sim.holes.forEach(h => {
+        ctx.save();
+        // Trail
+        if (h.trail.length > 1) {
+          ctx.beginPath();
+          h.trail.forEach((pt, idx) => {
+            if (idx === 0) ctx.moveTo(pt.x, pt.y);
+            else ctx.lineTo(pt.x, pt.y);
+          });
+          ctx.strokeStyle = 'rgba(251, 146, 60, 0.35)';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        }
+
+        // Glow + Core
+        ctx.fillStyle = '#fb923c';
+        ctx.shadowColor = '#f97316';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // '+' sign inside hole
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(h.x - 2.5, h.y);
+        ctx.lineTo(h.x + 2.5, h.y);
+        ctx.moveTo(h.x, h.y - 2.5);
+        ctx.lineTo(h.x, h.y + 2.5);
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // 4. Draw Electrons (Cyan glowing particles drifting RIGHT toward n+)
+      sim.electrons.forEach(e => {
+        ctx.save();
+        const hot = e.energy > 0.65;
+        // Trail
+        if (e.trail.length > 1) {
+          ctx.beginPath();
+          e.trail.forEach((pt, idx) => {
+            if (idx === 0) ctx.moveTo(pt.x, pt.y);
+            else ctx.lineTo(pt.x, pt.y);
+          });
+          ctx.strokeStyle = hot ? 'rgba(103, 232, 249, 0.6)' : 'rgba(34, 211, 238, 0.35)';
+          ctx.lineWidth = hot ? 4 : 2.8;
+          ctx.stroke();
+        }
+
+        // Glow + Core
+        ctx.fillStyle = hot ? '#cffafe' : '#22d3ee';
+        ctx.shadowColor = '#06b6d4';
+        ctx.shadowBlur = hot ? 16 : 10;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, hot ? 6.0 : 5.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // '-' sign inside electron
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(e.x - 2.6, e.y);
+        ctx.lineTo(e.x + 2.6, e.y);
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // Particle Legend Strip inside top-bottom corner of APD
+      ctx.save();
+      const legY = apdY + apdH - 18;
+      ctx.fillStyle = '#22d3ee';
+      ctx.beginPath();
+      ctx.arc(layout.x_pPlusEnd + 24, legY - 4, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '500 11px Inter, sans-serif';
+      ctx.fillText('Electron (e⁻, drifts → n⁺)', layout.x_pPlusEnd + 34, legY);
+
+      ctx.fillStyle = '#fb923c';
+      ctx.beginPath();
+      ctx.arc(layout.x_pPlusEnd + 205, legY - 4, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText('Hole (h⁺, drifts ← p⁺)', layout.x_pPlusEnd + 215, legY);
+
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(layout.x_pPlusEnd + 365, legY - 4, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText('Impact Ionization', layout.x_pPlusEnd + 375, legY);
+      ctx.restore();
+    }
+
+    function drawBandAndFieldSubpanel() {
+      const { bandX, bandY, bandW, bandH, x_pPlusEnd, x_absEnd, x_multEnd, x_nPlusEnd } = layout;
+
+      ctx.save();
+      // Container Card
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+      ctx.lineWidth = 1.5;
+      roundRect(ctx, bandX, bandY, bandW, bandH, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      if (!sim.showBands) {
+        // Concise Physics Pedagogical Summary View when Band Diagram is toggled off
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '700 15px Inter, sans-serif';
+        ctx.fillText('2. KEY PHYSICS OF AVALANCHE MULTIPLICATION & NOISE', bandX + 24, bandY + 34);
+
+        const bullets = [
+          {
+            title: '1. Photo-Generation (hν ≥ E_g):',
+            text: 'An absorbed photon promotes a valence electron into the conduction band inside the wide π/i absorption layer.'
+          },
+          {
+            title: '2. Impact Ionization Cascade:',
+            text: 'In the high-field p–n⁺ zone, carriers gain kinetic energy > E_th between phonon collisions and knock bound electrons across E_g.'
+          },
+          {
+            title: '3. Excess Noise Factor F(M):',
+            text: 'Because impact ionization is stochastic, gain fluctuates around M. Silicon (k = β/α ≪ 1) achieves much lower excess noise than III–V APDs.'
+          },
+          {
+            title: '4. Geiger Breakdown & Quenching (V > V_br):',
+            text: 'Above V_br, both electrons and holes ionize (runaway feedback). A quenching circuit drops V < V_br to reset the SPAD.'
+          }
+        ];
+
+        bullets.forEach((b, idx) => {
+          const yPos = bandY + 72 + idx * 48;
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = '700 13px Inter, sans-serif';
+          ctx.fillText(b.title, bandX + 24, yPos);
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '400 12.5px Inter, sans-serif';
+          ctx.fillText(b.text, bandX + 24, yPos + 19);
+        });
+
+        ctx.restore();
+        return;
+      }
+
+      // Split subpanel into Left: Energy Band Diagram E_c, E_v (58%) & Right: Electric Field Profile E(x) (42%)
+      const splitX = bandX + 575;
+
+      // Vertical Region Guides aligned with APD above!
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+      ctx.setLineDash([4, 4]);
+      [x_pPlusEnd, x_absEnd, x_multEnd].forEach(xLine => {
+        if (xLine < splitX - 15) {
+          ctx.beginPath();
+          ctx.moveTo(xLine, bandY + 38);
+          ctx.lineTo(xLine, bandY + bandH - 14);
+          ctx.stroke();
+        }
+      });
+      ctx.setLineDash([]);
+
+      // Divider between Band Diagram and E(x) Profile
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+      ctx.beginPath();
+      ctx.moveTo(splitX, bandY + 14);
+      ctx.lineTo(splitX, bandY + bandH - 14);
+      ctx.stroke();
+
+      // --- LEFT: ENERGY BAND DIAGRAM (Conduction E_c & Valence E_v) ---
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '700 13.5px Inter, sans-serif';
+      ctx.fillText('2A. Energy Band Diagram: Impact Ionization Across Bandgap E_g', bandX + 18, bandY + 26);
+
+      const bLeft = bandX + 22;
+      const bRight = splitX - 22;
+      const bTop = bandY + 54;
+      const bBot = bandY + bandH - 22;
+      const gapH = 54; // Bandgap E_g visual height
+
+      // Band tilt depends on bias voltage
+      const biasFactor = sim.V_diode / sim.V_br;
+      const absDrop = 28 * biasFactor;
+      const multDrop = 92 * biasFactor;
+
+      // Helper for Conduction Band E_c(x)
+      function getEc(x) {
+        if (x <= x_pPlusEnd) return bTop + 12;
+        if (x <= x_absEnd) {
+          const t = (x - x_pPlusEnd) / (x_absEnd - x_pPlusEnd);
+          return bTop + 12 + t * absDrop;
+        }
+        const t = Math.min(1, (x - x_absEnd) / (bRight - x_absEnd));
+        return bTop + 12 + absDrop + Math.pow(t, 1.35) * multDrop;
+      }
+
+      // Draw Conduction Band E_c
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      for (let x = bLeft; x <= bRight; x += 4) {
+        const y = getEc(x);
+        if (x === bLeft) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Draw Valence Band E_v = E_c + gapH
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      for (let x = bLeft; x <= bRight; x += 4) {
+        const y = getEc(x) + gapH;
+        if (x === bLeft) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Band Labels
+      ctx.fillStyle = '#22d3ee';
+      ctx.font = '700 12px "JetBrains Mono", monospace';
+      ctx.fillText('E_c (Conduction)', bLeft + 4, bTop + 4);
+      ctx.fillStyle = '#fb923c';
+      ctx.fillText('E_v (Valence)', bLeft + 4, bTop + gapH + 28);
+
+      // Step 1 Illustration: Photon Absorption (hν >= E_g) in Absorption Region
+      const absIconX = x_pPlusEnd + 95;
+      const absEcY = getEc(absIconX);
+      const absEvY = absEcY + gapH;
+
+      // Vertical upward arrow promoting electron across E_g
+      ctx.strokeStyle = '#34d399';
+      ctx.fillStyle = '#34d399';
+      ctx.lineWidth = 2;
+      drawArrow(ctx, absIconX, absEvY - 3, absIconX, absEcY + 4, 5);
+      ctx.font = '600 11px "JetBrains Mono", monospace';
+      ctx.fillText('1. hν ≥ E_g', absIconX + 8, (absEcY + absEvY) / 2 + 4);
+
+      // Step 2 Illustration: Hot Electron Acceleration & Impact Ionization in Steep Band Slope
+      const hotStartX = x_absEnd + 22;
+      const hotEndX = hotStartX + 105;
+      const hotStartY = getEc(hotStartX) - 6;
+      const hotEndY = hotStartY; // Horizontal trajectory in E-x diagram = gaining kinetic energy above E_c!
+
+      ctx.strokeStyle = '#67e8f9';
+      ctx.fillStyle = '#67e8f9';
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 2;
+      drawArrow(ctx, hotStartX, hotStartY, hotEndX, hotEndY, 5);
+      ctx.setLineDash([]);
+
+      // Vertical kinetic energy drop arrow (ΔE > E_th)
+      const bandAtIonizeY = getEc(hotEndX);
+      ctx.strokeStyle = '#facc15';
+      ctx.fillStyle = '#facc15';
+      drawArrow(ctx, hotEndX, hotEndY + 2, hotEndX, bandAtIonizeY - 3, 5);
+
+      // Secondary electron promoted from E_v to E_c
+      drawArrow(ctx, hotEndX + 14, bandAtIonizeY + gapH - 3, hotEndX + 14, bandAtIonizeY + 4, 5);
+
+      ctx.fillStyle = '#fde047';
+      ctx.font = '600 10.5px "JetBrains Mono", monospace';
+      ctx.fillText('2. E_kin > E_th', hotStartX + 8, hotStartY - 8);
+      ctx.fillText('Impact Ionization!', hotEndX + 22, bandAtIonizeY + gapH / 2 + 4);
+
+      // --- RIGHT: ELECTRIC FIELD PROFILE E(x) ---
+      const eLeft = splitX + 46;
+      const eRight = bandX + bandW - 24;
+      const eTop = bandY + 52;
+      const eBot = bandY + bandH - 34;
+      const eW = eRight - eLeft;
+      const eH = eBot - eTop;
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '700 13.5px Inter, sans-serif';
+      ctx.fillText('2B. Internal Electric Field Profile |E(x)|', splitX + 18, bandY + 26);
+
+      // Axes
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(eLeft, eTop);
+      ctx.lineTo(eLeft, eBot);
+      ctx.lineTo(eRight, eBot);
+      ctx.stroke();
+
+      // Critical Breakdown Field Threshold Dashed Line E_br
+      const yEbr = eTop + eH * 0.34;
+      ctx.strokeStyle = '#fb7185';
+      ctx.setLineDash([5, 4]);
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(eLeft, yEbr);
+      ctx.lineTo(eRight, yEbr);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#fda4af';
+      ctx.font = '600 10.5px "JetBrains Mono", monospace';
+      ctx.fillText('E_br (Breakdown)', eLeft + 8, yEbr - 6);
+
+      // Plot |E(x)| Reach-Through Profile (Low pedestal in π-absorption, sharp triangle peak in p-n+ multiplication)
+      const peakRatio = Math.min(0.95, 0.66 * (sim.V_diode / sim.V_br));
+      const pedRatio = 0.18 * (sim.V_diode / sim.V_br);
+
+      const xJ1 = eLeft + eW * 0.12; // p+ edge
+      const xJ2 = eLeft + eW * 0.58; // start of multiplication region
+      const xPeak = eLeft + eW * 0.88; // p-n+ metallurgical junction
+      const xJ3 = eLeft + eW * 0.96; // n+ edge
+
+      const yZero = eBot;
+      const yPed = eBot - eH * pedRatio;
+      const yPeak = eBot - eH * peakRatio;
+
+      // Fill under E(x)
+      const eGrad = ctx.createLinearGradient(0, yPeak, 0, yZero);
+      if (sim.V_diode > sim.V_br) {
+        eGrad.addColorStop(0, 'rgba(244, 63, 94, 0.42)');
+        eGrad.addColorStop(1, 'rgba(244, 63, 94, 0.04)');
+      } else {
+        eGrad.addColorStop(0, 'rgba(56, 189, 248, 0.38)');
+        eGrad.addColorStop(1, 'rgba(56, 189, 248, 0.04)');
+      }
+
+      ctx.fillStyle = eGrad;
+      ctx.beginPath();
+      ctx.moveTo(xJ1, yZero);
+      ctx.lineTo(xJ1, yPed);
+      ctx.lineTo(xJ2, yPed);
+      ctx.lineTo(xPeak, yPeak);
+      ctx.lineTo(xJ3, yZero);
+      ctx.closePath();
+      ctx.fill();
+
+      // Stroke E(x)
+      ctx.strokeStyle = sim.V_diode > sim.V_br ? '#fb7185' : '#38bdf8';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(eLeft, yZero);
+      ctx.lineTo(xJ1, yZero);
+      ctx.lineTo(xJ1, yPed);
+      ctx.lineTo(xJ2, yPed);
+      ctx.lineTo(xPeak, yPeak);
+      ctx.lineTo(xJ3, yZero);
+      ctx.lineTo(eRight, yZero);
+      ctx.stroke();
+
+      // Axis labels
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '10.5px "JetBrains Mono", monospace';
+      ctx.fillText('π-Absorp.', eLeft + eW * 0.25, eBot + 15);
+      ctx.fillText('Mult. Zone', eLeft + eW * 0.65, eBot + 15);
+      ctx.save();
+      ctx.translate(eLeft - 14, eTop + eH * 0.65);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText('|E(x)|', 0, 0);
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    // ============================================================================
+    // RIGHT ANALYTICAL & COMPARISON PANEL (~32% WIDTH)
+    // ============================================================================
+
+    function drawRightPanel() {
+      drawOscilloscopeInset();
+      drawGainCurveInset();
+      drawComparisonTableInset();
+    }
+
+    function drawOscilloscopeInset() {
+      const { rightX, rightW, scopeY, scopeH } = layout;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
+      ctx.lineWidth = 1.5;
+      roundRect(ctx, rightX, scopeY, rightW, scopeH, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      // Header
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '700 13.5px Inter, sans-serif';
+      ctx.fillText('3. LIVE OUTPUT PULSE SCOPE  I_out(t) / V_out(t)', rightX + 16, scopeY + 25);
+
+      ctx.fillStyle = sim.mode === 'linear' ? '#38bdf8' : '#fb7185';
+      ctx.font = '600 11px "JetBrains Mono", monospace';
+      ctx.fillText(
+        sim.mode === 'linear'
+          ? 'Analog Output ∝ Photon Number (N = 1 vs 3)'
+          : 'Digital Geiger Pulse + Quenching Dead Time',
+        rightX + 16,
+        scopeY + 43
+      );
+
+      // Plot Area
+      const pX = rightX + 42;
+      const pY = scopeY + 56;
+      const pW = rightW - 58;
+      const pH = scopeH - 80;
+
+      ctx.fillStyle = '#070c18';
+      ctx.fillRect(pX, pY, pW, pH);
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.15)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(pX, pY, pW, pH);
+
+      // Horizontal Grid Lines
+      for (let i = 1; i <= 3; i++) {
+        const gy = pY + (pH * i) / 4;
+        ctx.beginPath();
+        ctx.moveTo(pX, gy);
+        ctx.lineTo(pX + pW, gy);
+        ctx.stroke();
+      }
+
+      // Secondary Trace in Geiger mode: Diode Bias V_diode(t) showing Quench Drop & Recovery!
+      if (sim.mode === 'geiger') {
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+        ctx.setLineDash([4, 3]);
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        const len = sim.traceVdiode.length;
+        for (let i = 0; i < len; i++) {
+          const vx = pX + (i / (len - 1)) * pW;
+          // Map V_diode [75V..120V] to plot height
+          const normV = Math.max(0, Math.min(1, (sim.traceVdiode[i] - 75) / 45));
+          const vy = pY + pH - normV * (pH - 12) - 6;
+          if (i === 0) ctx.moveTo(vx, vy);
+          else ctx.lineTo(vx, vy);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = '10px "JetBrains Mono", monospace';
+        ctx.fillText('--- V_diode(t) Quench/Reset', pX + pW - 165, pY + 14);
+      }
+
+      // Primary Trace: Output Photocurrent / Voltage Pulse
+      const traceColor = sim.mode === 'linear' ? '#22d3ee' : '#fb7185';
+      ctx.strokeStyle = traceColor;
+      ctx.shadowColor = traceColor;
+      ctx.shadowBlur = 8;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+
+      const len = sim.traceHistory.length;
+      for (let i = 0; i < len; i++) {
+        const tx = pX + (i / (len - 1)) * pW;
+        const val = Math.min(1, sim.traceHistory[i]);
+        const ty = pY + pH - 8 - val * (pH - 22);
+        if (i === 0) ctx.moveTo(tx, ty);
+        else ctx.lineTo(tx, ty);
+      }
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Y-axis ticks
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillText('High', pX - 32, pY + 12);
+      ctx.fillText('0', pX - 16, pY + pH - 4);
+      ctx.fillText('Time →', pX + pW - 44, pY + pH + 15);
+
+      ctx.restore();
+    }
+
+    function drawGainCurveInset() {
+      const { rightX, rightW, gainY, gainH } = layout;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
+      ctx.lineWidth = 1.5;
+      roundRect(ctx, rightX, gainY, rightW, gainH, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '700 13.5px Inter, sans-serif';
+      ctx.fillText('4. MULTIPLICATION GAIN M(V) vs. REVERSE BIAS', rightX + 16, gainY + 25);
+
+      const pX = rightX + 48;
+      const pY = gainY + 42;
+      const pW = rightW - 66;
+      const pH = gainH - 72;
+
+      // Shaded Regions: Linear Mode (left of V_br) vs Geiger Mode (right of V_br)
+      const xVbr = pX + pW * 0.68;
+
+      ctx.fillStyle = 'rgba(34, 211, 238, 0.06)';
+      ctx.fillRect(pX, pY, xVbr - pX, pH);
+
+      ctx.fillStyle = 'rgba(244, 63, 94, 0.10)';
+      ctx.fillRect(xVbr, pY, pX + pW - xVbr, pH);
+
+      // Axes
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(pX, pY);
+      ctx.lineTo(pX, pY + pH);
+      ctx.lineTo(pX + pW, pY + pH);
+      ctx.stroke();
+
+      // Vertical Breakdown Asymptote V_br
+      ctx.strokeStyle = '#fb7185';
+      ctx.setLineDash([5, 4]);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(xVbr, pY);
+      ctx.lineTo(xVbr, pY + pH);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Miller empirical gain curve M(V) = 1 / (1 - (V/V_br)^n) for V < V_br
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      for (let px = pX; px < xVbr - 3; px += 2) {
+        const vNorm = (px - pX) / (xVbr - pX); // 0 to 1 (= V_br)
+        const M = 1 / (1 - Math.pow(vNorm, 2.4));
+        const logM = Math.min(1, Math.log10(M) / 2.2); // Normalized display height
+        const py = pY + pH - 6 - logM * (pH - 14);
+        if (px === pX) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      // Geiger Mode Saturated Digital Pulse Region Bar (V > V_br)
+      ctx.strokeStyle = '#fb7185';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(xVbr + 4, pY + 12);
+      ctx.lineTo(pX + pW - 6, pY + 12);
+      ctx.stroke();
+
+      // Region Labels
+      ctx.fillStyle = '#7dd3fc';
+      ctx.font = '600 10.5px Inter, sans-serif';
+      ctx.fillText('Linear APD', pX + 12, pY + 18);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillText('M ~ 10–100', pX + 12, pY + 32);
+
+      ctx.fillStyle = '#fda4af';
+      ctx.font = '600 10.5px Inter, sans-serif';
+      ctx.fillText('SPAD (Geiger)', xVbr + 10, pY + 30);
+      ctx.fillStyle = '#fecdd3';
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillText('M → ∞ (10⁶)', xVbr + 10, pY + 44);
+
+      // Live Operating Point Marker
+      let opX, opY;
+      if (sim.mode === 'linear') {
+        const vNorm = 0.88;
+        opX = pX + vNorm * (xVbr - pX);
+        const M = 1 / (1 - Math.pow(vNorm, 2.4));
+        const logM = Math.min(1, Math.log10(M) / 2.2);
+        opY = pY + pH - 6 - logM * (pH - 14);
+      } else {
+        // Map V_diode around V_br
+        const ratio = sim.V_diode / sim.V_br;
+        if (ratio >= 1.0) {
+          opX = xVbr + ((ratio - 1.0) / 0.25) * (pX + pW - xVbr);
+          opY = pY + 12;
+        } else {
+          // Quenched state drops operating point below V_br!
+          opX = pX + ratio * (xVbr - pX);
+          const M = 1 / (1 - Math.pow(ratio, 2.4));
+          const logM = Math.min(1, Math.log10(M) / 2.2);
+          opY = pY + pH - 6 - logM * (pH - 14);
+        }
+      }
+
+      ctx.fillStyle = sim.mode === 'linear' ? '#22d3ee' : '#fb7185';
+      ctx.shadowColor = sim.mode === 'linear' ? '#22d3ee' : '#fb7185';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(opX, opY, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      // Axis labels
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '10.5px "JetBrains Mono", monospace';
+      ctx.fillText('Gain M', pX - 42, pY + 12);
+      ctx.fillText('1', pX - 16, pY + pH - 4);
+      ctx.fillStyle = '#fda4af';
+      ctx.font = '700 11px "JetBrains Mono", monospace';
+      ctx.fillText('V_br', xVbr - 14, pY + pH + 16);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '10.5px "JetBrains Mono", monospace';
+      ctx.fillText('Reverse Bias V →', pX + pW - 102, pY + pH + 16);
+
+      ctx.restore();
+    }
+
+    function drawComparisonTableInset() {
+      const { rightX, rightW, tableY, tableH } = layout;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
+      ctx.lineWidth = 1.5;
+      roundRect(ctx, rightX, tableY, rightW, tableH, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '700 13.5px Inter, sans-serif';
+      ctx.fillText('5. LINEAR APD vs. GEIGER MODE (SPAD)', rightX + 16, tableY + 25);
+
+      const col1 = rightX + 16;
+      const col2 = rightX + 126;
+      const col3 = rightX + 298;
+      const startY = tableY + 48;
+      const rowH = 44;
+
+      // Active column highlight
+      if (sim.mode === 'linear') {
+        ctx.fillStyle = 'rgba(34, 211, 238, 0.08)';
+        roundRect(ctx, col2 - 6, startY - 14, 166, rowH * 4 + 14, 6);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.09)';
+        roundRect(ctx, col3 - 6, startY - 14, 162, rowH * 4 + 14, 6);
+        ctx.fill();
+      }
+
+      // Column Headers
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '700 11px "JetBrains Mono", monospace';
+      ctx.fillText('PARAMETER', col1, startY);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText('LINEAR APD', col2, startY);
+      ctx.fillStyle = '#fb7185';
+      ctx.fillText('GEIGER / SPAD', col3, startY);
+
+      const rows = [
+        {
+          param: 'Reverse Bias',
+          lin: 'V < V_br (below)',
+          gei: 'V > V_br (overbias)'
+        },
+        {
+          param: 'Gain (M)',
+          lin: 'Finite (M ≈ 10–100)',
+          gei: 'Runaway (M ~ 10⁶)'
+        },
+        {
+          param: 'Output Signal',
+          lin: 'Analog ∝ Optical Power',
+          gei: 'Digital pulse + Quench'
+        },
+        {
+          param: 'Key Uses',
+          lin: 'LIDAR, Optical Comms',
+          gei: 'Single-Photon, QKD'
+        }
+      ];
+
+      rows.forEach((r, idx) => {
+        const y = startY + 28 + idx * rowH;
+        // Row separator
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(col1, y - 16);
+        ctx.lineTo(rightX + rightW - 16, y - 16);
+        ctx.stroke();
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '600 11.5px Inter, sans-serif';
+        ctx.fillText(r.param, col1, y + 4);
+
+        ctx.fillStyle = sim.mode === 'linear' ? '#e0f2fe' : '#94a3b8';
+        ctx.font = '500 11.5px "JetBrains Mono", monospace';
+        ctx.fillText(r.lin, col2, y + 4);
+
+        ctx.fillStyle = sim.mode === 'geiger' ? '#ffe4e6' : '#94a3b8';
+        ctx.font = '500 11.5px "JetBrains Mono", monospace';
+        ctx.fillText(r.gei, col3, y + 4);
+      });
+
+      ctx.restore();
+    }
+
+    // ============================================================================
+    // CANVAS UTILITY HELPERS
+    // ============================================================================
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function drawArrow(ctx, fromX, fromY, toX, toY, headLen = 6) {
+      const dx = toX - fromX;
+      const dy = toY - fromY;
+      const angle = Math.atan2(dy, dx);
+      ctx.beginPath();
+      ctx.moveTo(fromX, fromY);
+      ctx.lineTo(toX, toY);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(toX, toY);
+      ctx.lineTo(toX - headLen * Math.cos(angle - Math.PI / 6), toY - headLen * Math.sin(angle - Math.PI / 6));
+      ctx.lineTo(toX - headLen * Math.cos(angle + Math.PI / 6), toY - headLen * Math.sin(angle + Math.PI / 6));
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // ============================================================================
+    // MAIN RENDER LOOP
+    // ============================================================================
+
+    function renderFrame() {
+      drawBackgroundGrid();
+      drawAPDSchematic();
+      drawPhotonsAndCarriers();
+      drawBandAndFieldSubpanel();
+      drawRightPanel();
+    }
+
+    let lastTimestamp = null;
+    function animationLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const rawDt = (timestamp - lastTimestamp) / 1000;
+      lastTimestamp = timestamp;
+      const dt = Math.min(rawDt, 0.05); // Clamp dt for tab-switch stability
+
+      if (!sim.paused) {
+        updatePhysics(dt);
+      }
+      renderFrame();
+      requestAnimationFrame(animationLoop);
+    }
+
+    // ============================================================================
+    // INTERACTIVE CONTROLS & EVENT LISTENERS
+    // ============================================================================
+
+    function setMode(newMode) {
+      sim.mode = newMode;
+      sim.electrons = [];
+      sim.holes = [];
+      sim.photons = [];
+      sim.flashes = [];
+      sim.spadState = newMode === 'geiger' ? 'ARMED' : 'LINEAR';
+      sim.spadTimer = 0;
+      sim.V_diode = newMode === 'geiger' ? sim.V_nominal_geiger : sim.V_nominal_linear;
+      sim.autoTimer = 0.35;
+
+      if (newMode === 'linear') {
+        btnLinear.className = 'ctrl-btn px-3 py-1 rounded-md text-[clamp(10px,0.78vw,13px)] font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-400/50 shadow-sm';
+        btnGeiger.className = 'ctrl-btn px-3 py-1 rounded-md text-[clamp(10px,0.78vw,13px)] font-semibold text-slate-400 hover:text-slate-200 border border-transparent';
+        regimeBadge.className = 'mono font-semibold text-[clamp(10px,0.8vw,13px)] px-3 py-1 rounded-md bg-cyan-950/80 border border-cyan-500/50 text-cyan-300 shadow-[0_0_12px_rgba(34,211,238,0.15)]';
+        regimeBadge.innerHTML = 'LINEAR MODE (V &lt; V_br)';
+      } else {
+        btnGeiger.className = 'ctrl-btn px-3 py-1 rounded-md text-[clamp(10px,0.78vw,13px)] font-semibold bg-rose-500/20 text-rose-300 border border-rose-400/50 shadow-sm';
+        btnLinear.className = 'ctrl-btn px-3 py-1 rounded-md text-[clamp(10px,0.78vw,13px)] font-semibold text-slate-400 hover:text-slate-200 border border-transparent';
+        regimeBadge.className = 'mono font-semibold text-[clamp(10px,0.8vw,13px)] px-3 py-1 rounded-md bg-rose-950/80 border border-rose-500/50 text-rose-300 shadow-[0_0_12px_rgba(244,63,94,0.2)]';
+        regimeBadge.innerHTML = 'GEIGER MODE / SPAD (V &gt; V_br)';
+      }
+
+      updateStatusPill();
+      renderFrame();
+    }
+
+    btnLinear.addEventListener('click', () => setMode('linear'));
+    btnGeiger.addEventListener('click', () => setMode('geiger'));
+
+    btnFire1.addEventListener('click', () => {
+      firePhotons(1);
+      if (sim.paused) renderFrame();
+    });
+
+    btnFire3.addEventListener('click', () => {
+      firePhotons(3);
+      if (sim.paused) renderFrame();
+    });
+
+    btnAuto.addEventListener('click', () => {
+      sim.autoPulse = !sim.autoPulse;
+      btnAuto.textContent = sim.autoPulse ? 'Auto-Pulse: ON' : 'Auto-Pulse: OFF';
+      btnAuto.className = sim.autoPulse
+        ? 'ctrl-btn px-2.5 py-1 rounded-lg bg-indigo-500/20 text-indigo-300 border border-indigo-400/50 text-[clamp(10px,0.75vw,12px)] font-medium'
+        : 'ctrl-btn px-2.5 py-1 rounded-lg bg-slate-900 text-slate-400 border border-slate-700 text-[clamp(10px,0.75vw,12px)] font-medium';
+    });
+
+    btnBands.addEventListener('click', () => {
+      sim.showBands = !sim.showBands;
+      btnBands.textContent = sim.showBands ? 'Band Diagram: ON' : 'Band Diagram: OFF';
+      renderFrame();
+    });
+
+    btnPause.addEventListener('click', () => {
+      sim.paused = !sim.paused;
+      btnPause.textContent = sim.paused ? 'Resume' : 'Pause';
+      btnPause.className = sim.paused
+        ? 'ctrl-btn px-3 py-1 rounded-lg bg-amber-500/25 text-amber-200 border border-amber-400/60 text-[clamp(10px,0.78vw,13px)] font-semibold'
+        : 'ctrl-btn px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 text-[clamp(10px,0.78vw,13px)] font-semibold';
+    });
+
+    btnStep.addEventListener('click', () => {
+      if (!sim.paused) {
+        sim.paused = true;
+        btnPause.textContent = 'Resume';
+        btnPause.className = 'ctrl-btn px-3 py-1 rounded-lg bg-amber-500/25 text-amber-200 border border-amber-400/60 text-[clamp(10px,0.78vw,13px)] font-semibold';
+      }
+      updatePhysics(0.035);
+      renderFrame();
+    });
+
+    // Keyboard shortcuts for smooth presentation delivery
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        btnPause.click();
+      } else if (e.key === '1') {
+        btnFire1.click();
+      } else if (e.key === '3') {
+        btnFire3.click();
+      } else if (e.key.toLowerCase() === 'm') {
+        setMode(sim.mode === 'linear' ? 'geiger' : 'linear');
+      } else if (e.key === 'ArrowRight' && sim.paused) {
+        btnStep.click();
+      }
+    });
+
+    window.onload = function () {
+      updateStatusPill();
+      requestAnimationFrame(animationLoop);
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,1553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Two-Photon Coincidence Double-Slit Interference — Idler Detector Area vs. Fringe Visibility</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #0f172a;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    /* Strict 16:9 Presentation Stage for PowerPoint / Fullscreen Chrome (F11) */
+    #stage-wrapper {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.5vmin;
+    }
+    #stage-16-9 {
+      position: relative;
+      width: min(100vw, calc(100vh * 16 / 9));
+      height: min(100vh, calc(100vw * 9 / 16));
+      aspect-ratio: 16 / 9;
+      background: #ffffff;
+      border-radius: 14px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    #canvas-area {
+      position: relative;
+      flex: 1 1 auto;
+      width: 100%;
+      min-height: 0;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Custom range slider styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 8px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #10b981 0%, #f59e0b 52%, #ef4444 100%);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #0f172a;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.45);
+      margin-top: -6px;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.14);
+    }
+    input[type="range"]::-moz-range-track {
+      height: 8px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #10b981 0%, #f59e0b 52%, #ef4444 100%);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #0f172a;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.45);
+    }
+  </style>
+</head>
+<body>
+  <div id="stage-wrapper">
+    <div id="stage-16-9">
+      <!-- Main 16:9 Canvas Stage -->
+      <div id="canvas-area">
+        <canvas id="experimentCanvas"></canvas>
+      </div>
+
+      <!-- Compact Bottom Lecture Control Bar -->
+      <div class="bg-slate-900 text-slate-100 px-5 py-2.5 border-t border-slate-700/80 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <!-- Slider & Aperture Presets -->
+        <div class="flex items-center gap-4 flex-1 min-w-[340px]">
+          <div class="flex flex-col min-w-[230px] flex-1 max-w-[320px]">
+            <div class="flex justify-between items-center text-xs font-semibold mb-1">
+              <span class="text-slate-300">Idler Detector Diameter (<span class="mono text-amber-300">d<sub>i</sub></span>)</span>
+              <span id="sliderDiaLabel" class="mono text-emerald-400 font-bold">0.15 mm</span>
+            </div>
+            <input id="apertureSlider" type="range" min="0.08" max="2.40" step="0.01" value="0.15" aria-label="Idler Detector Diameter" />
+          </div>
+
+          <!-- Aperture Wheel Quick Presets -->
+          <div class="flex items-center gap-1.5 bg-slate-800/90 p-1 rounded-xl border border-slate-700">
+            <button id="btnSmall" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-emerald-600 text-white shadow">
+              <span class="inline-block w-2 h-2 rounded-full bg-white"></span>
+              Small Pinhole
+            </button>
+            <button id="btnMedium" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-slate-300 hover:bg-slate-700">
+              <span class="inline-block w-3 h-3 rounded-full bg-slate-300"></span>
+              Medium
+            </button>
+            <button id="btnLarge" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-slate-300 hover:bg-slate-700">
+              <span class="inline-block w-4 h-4 rounded-full bg-slate-300"></span>
+              Large Bucket
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Physics Readouts -->
+        <div class="flex items-center gap-3">
+          <div class="bg-slate-800/90 border border-slate-700 rounded-xl px-3 py-1 flex items-center gap-3">
+            <div>
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Detector Area A<sub>i</sub></div>
+              <div id="areaReadout" class="mono text-sm font-bold text-sky-300">0.018 mm²</div>
+            </div>
+            <div class="h-6 w-px bg-slate-700"></div>
+            <div>
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Fringe Visibility V</div>
+              <div id="visReadout" class="mono text-sm font-bold text-emerald-400">98.2%</div>
+            </div>
+            <div class="h-6 w-px bg-slate-700"></div>
+            <div>
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Spatial Coherence</div>
+              <div id="regimeReadout" class="text-xs font-bold text-emerald-300">High (Post-Selected)</div>
+            </div>
+          </div>
+
+          <!-- Animation & Overlay Toggles -->
+          <div class="flex items-center gap-2">
+            <button id="btnEnvelope" class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-600 bg-slate-800 text-amber-300 hover:bg-slate-700 transition">
+              Incoherent Envelope: ON
+            </button>
+            <button id="btnPlayPause" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow transition flex items-center gap-1.5">
+              <span id="playIcon">❚❚</span>
+              <span id="playText">Pause Scan</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Two-Photon Coincidence Double-Slit Interference & Idler Detector Aperture Demo
+     * Logical Coordinate Space: 1600 x 820 inside a 16:9 stage (with ~80px bottom bar = 900px total height).
+     *
+     * Physics Model:
+     * - SPDC crystal generates position/momentum-entangled signal & idler photon pairs.
+     * - Idler photon passes through a circular aperture of diameter d_i (area A_i = pi * (d_i/2)^2) before detector D_i.
+     * - Signal photon traverses a double-slit mask and is detected by scanning point-like detector D_s(x_s).
+     * - Coincidence rate C(x_s) recorded at C:
+     *     C(x_s) = C_0 * sinc^2(beta * x_s) * [ 1 + V(d_i) * cos(2 * alpha * x_s) ]
+     *   where the two-photon spatial coherence / fringe visibility V(d_i) decreases monotonically with
+     *   idler detector diameter d_i (and area A_i):
+     *     V(d_i) = V_max * exp( -((d_i - d_min) / d_c)^2 )
+     * - Small d_i (pinhole): projects idler onto a narrow transverse momentum/position mode -> high heralded spatial
+     *   coherence across both slits -> high fringe visibility V ~ 1.
+     * - Large d_i (bucket): traces over idler transverse modes -> mixed reduced signal state -> visibility drops V -> 0,
+     *   leaving only the incoherent sum of single-slit diffraction envelopes C_incoh(x_s) = C_0 * sinc^2(beta * x_s).
+     */
+
+    const canvas = document.getElementById('experimentCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // Logical canvas dimensions (matched to 16:9 stage above control bar)
+    const LOGICAL_W = 1600;
+    const LOGICAL_H = 820;
+
+    // Interactive State
+    const state = {
+      d_i: 0.15,              // Idler aperture diameter in mm (0.08 to 2.40)
+      d_min: 0.08,            // Minimum pinhole diameter (mm)
+      d_c: 0.92,              // Characteristic coherence diameter (mm)
+      V_max: 0.99,            // Maximum visibility at tiny pinhole
+      isPlaying: true,
+      scanPhase: 0,           // Controls D_s horizontal scan position u_s in [-1, 1]
+      u_s: 0.0,               // Normalized scan coordinate in [-1, 1]
+      isDraggingDs: false,
+      showEnvelope: true,
+      time: 0,
+      photons: [],            // Animated correlated photon pairs
+      coincidenceFlashes: [], // Visual pulses on wires & C box
+      lastSpawnTime: 0
+    };
+
+    // UI Elements
+    const apertureSlider = document.getElementById('apertureSlider');
+    const sliderDiaLabel = document.getElementById('sliderDiaLabel');
+    const areaReadout = document.getElementById('areaReadout');
+    const visReadout = document.getElementById('visReadout');
+    const regimeReadout = document.getElementById('regimeReadout');
+    const btnSmall = document.getElementById('btnSmall');
+    const btnMedium = document.getElementById('btnMedium');
+    const btnLarge = document.getElementById('btnLarge');
+    const btnEnvelope = document.getElementById('btnEnvelope');
+    const btnPlayPause = document.getElementById('btnPlayPause');
+    const playIcon = document.getElementById('playIcon');
+    const playText = document.getElementById('playText');
+
+    // Layout geometry constants (left schematic + right analytical panel)
+    const SCHEM = {
+      // Crystal center
+      crystalX: 430,
+      crystalY: 575,
+      // Pump laser bottom -> crystal
+      pumpX: 430,
+      pumpBottomY: 795,
+      // Idler detector D_i (upper left, matching user schematic)
+      diX: 225,
+      diY: 245,
+      // Aperture selector box next to D_i
+      wheelX: 125,
+      wheelY: 365,
+      // Double slit mask (middle right of schematic)
+      slitX: 695,
+      slitY: 390,
+      // Scanning detector D_s track (above double slit)
+      dsCenterX: 765,
+      dsTrackY: 195,
+      dsHalfSpan: 115,
+      // Coincidence counter box C (top center of schematic)
+      boxCX: 485,
+      boxCY: 88
+    };
+
+    // Analytical plot panel on the right side of the 16:9 slide
+    const PLOT = {
+      x: 970,
+      y: 115,
+      w: 585,
+      h: 415
+    };
+
+    // Second small inset panel at bottom right: Visibility V(d_i) vs Diameter / Area
+    const VIS_PLOT = {
+      x: 970,
+      y: 575,
+      w: 585,
+      h: 215
+    };
+
+    // Resize canvas cleanly with high-DPI support
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // Physics calculations
+    function computeVisibility(d) {
+      const ratio = Math.max(0, d - state.d_min) / state.d_c;
+      return state.V_max * Math.exp(-ratio * ratio);
+    }
+
+    function sinc(x) {
+      if (Math.abs(x) < 1e-6) return 1.0;
+      return Math.sin(x) / x;
+    }
+
+    // Normalized coincidence intensity C(u) / C_0 for u in [-1, 1]
+    function coincidenceIntensity(u, V) {
+      // Single-slit diffraction envelope: sinc^2(beta * u)
+      const beta = 2.35;
+      // Double-slit interference cosine: cos(2 * alpha * u) -> ~5 visible fringes inside central lobe
+      const alpha = 9.4;
+      const env = Math.pow(sinc(beta * u), 2);
+      return env * 0.5 * (1 + V * Math.cos(2 * alpha * u));
+    }
+
+    function incoherentEnvelope(u) {
+      const beta = 2.35;
+      return Math.pow(sinc(beta * u), 2) * 0.5;
+    }
+
+    // Update UI readouts & preset highlight
+    function syncUI() {
+      const d = state.d_i;
+      const area = Math.PI * Math.pow(d / 2, 2);
+      const V = computeVisibility(d);
+
+      apertureSlider.value = d.toFixed(2);
+      sliderDiaLabel.textContent = `${d.toFixed(2)} mm`;
+      areaReadout.textContent = `${area.toFixed(3)} mm²`;
+      visReadout.textContent = `${(V * 100).toFixed(1)}%`;
+
+      // Color coding for visibility & coherence regime
+      if (V >= 0.75) {
+        visReadout.className = 'mono text-sm font-bold text-emerald-400';
+        sliderDiaLabel.className = 'mono text-emerald-400 font-bold';
+        regimeReadout.textContent = 'High (Post-Selected)';
+        regimeReadout.className = 'text-xs font-bold text-emerald-300';
+      } else if (V >= 0.30) {
+        visReadout.className = 'mono text-sm font-bold text-amber-300';
+        sliderDiaLabel.className = 'mono text-amber-300 font-bold';
+        regimeReadout.textContent = 'Partial Coherence';
+        regimeReadout.className = 'text-xs font-bold text-amber-300';
+      } else {
+        visReadout.className = 'mono text-sm font-bold text-rose-400';
+        sliderDiaLabel.className = 'mono text-rose-400 font-bold';
+        regimeReadout.textContent = 'Low / Bucket Trace-Out';
+        regimeReadout.className = 'text-xs font-bold text-rose-400';
+      }
+
+      // Highlight preset button if close
+      const presets = [
+        { btn: btnSmall, val: 0.15 },
+        { btn: btnMedium, val: 0.85 },
+        { btn: btnLarge, val: 2.15 }
+      ];
+      presets.forEach(p => {
+        const active = Math.abs(d - p.val) < 0.08;
+        if (active) {
+          p.btn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-emerald-600 text-white shadow';
+        } else {
+          p.btn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-slate-300 hover:bg-slate-700';
+        }
+      });
+    }
+
+    apertureSlider.addEventListener('input', (e) => {
+      state.d_i = parseFloat(e.target.value);
+      syncUI();
+    });
+
+    btnSmall.addEventListener('click', () => {
+      state.d_i = 0.15;
+      syncUI();
+    });
+    btnMedium.addEventListener('click', () => {
+      state.d_i = 0.85;
+      syncUI();
+    });
+    btnLarge.addEventListener('click', () => {
+      state.d_i = 2.15;
+      syncUI();
+    });
+
+    btnEnvelope.addEventListener('click', () => {
+      state.showEnvelope = !state.showEnvelope;
+      btnEnvelope.textContent = `Incoherent Envelope: ${state.showEnvelope ? 'ON' : 'OFF'}`;
+      btnEnvelope.classList.toggle('text-amber-300', state.showEnvelope);
+      btnEnvelope.classList.toggle('text-slate-400', !state.showEnvelope);
+    });
+
+    btnPlayPause.addEventListener('click', () => {
+      state.isPlaying = !state.isPlaying;
+      playIcon.textContent = state.isPlaying ? '❚❚' : '▶';
+      playText.textContent = state.isPlaying ? 'Pause Scan' : 'Resume Scan';
+    });
+
+    // Pointer interaction on Canvas: click aperture wheel presets or drag D_s / analytical plot cursor
+    function clientToLogical(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const x = ((clientX - rect.left) / rect.width) * LOGICAL_W;
+      const y = ((clientY - rect.top) / rect.height) * LOGICAL_H;
+      return { x, y };
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      const pt = clientToLogical(e.clientX, e.clientY);
+
+      // Check click on the 3-hole aperture selector box next to D_i
+      const wx = SCHEM.wheelX;
+      const wy = SCHEM.wheelY;
+      if (pt.x >= wx - 36 && pt.x <= wx + 36 && pt.y >= wy - 85 && pt.y <= wy + 85) {
+        if (pt.y < wy - 28) {
+          state.d_i = 0.15;
+        } else if (pt.y < wy + 28) {
+          state.d_i = 0.85;
+        } else {
+          state.d_i = 2.15;
+        }
+        syncUI();
+        return;
+      }
+
+      // Check click near D_s scanner track
+      const dsX = SCHEM.dsCenterX + state.u_s * SCHEM.dsHalfSpan;
+      if (Math.hypot(pt.x - dsX, pt.y - SCHEM.dsTrackY) < 65 ||
+          (Math.abs(pt.x - SCHEM.dsCenterX) <= SCHEM.dsHalfSpan + 20 && Math.abs(pt.y - SCHEM.dsTrackY) < 45)) {
+        state.isDraggingDs = true;
+        updateDsFromPointer(pt);
+        return;
+      }
+
+      // Check click inside analytical fringe plot to scrub x_s
+      if (pt.x >= PLOT.x && pt.x <= PLOT.x + PLOT.w && pt.y >= PLOT.y && pt.y <= PLOT.y + PLOT.h) {
+        state.isDraggingDs = true;
+        updateDsFromPlot(pt);
+        return;
+      }
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!state.isDraggingDs) return;
+      const pt = clientToLogical(e.clientX, e.clientY);
+      if (pt.x > PLOT.x - 20) {
+        updateDsFromPlot(pt);
+      } else {
+        updateDsFromPointer(pt);
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      state.isDraggingDs = false;
+    });
+
+    function updateDsFromPointer(pt) {
+      const u = (pt.x - SCHEM.dsCenterX) / SCHEM.dsHalfSpan;
+      state.u_s = Math.max(-1, Math.min(1, u));
+      state.scanPhase = Math.asin(state.u_s);
+    }
+
+    function updateDsFromPlot(pt) {
+      const padL = 56, padR = 24;
+      const innerW = PLOT.w - padL - padR;
+      const frac = (pt.x - (PLOT.x + padL)) / innerW;
+      const u = frac * 2 - 1;
+      state.u_s = Math.max(-1, Math.min(1, u));
+      state.scanPhase = Math.asin(state.u_s);
+    }
+
+    // Spawn correlated photon pair packets from SPDC crystal
+    function spawnPhotonPair() {
+      // Transverse offset at idler detector in normalized [-1, 1] units
+      const rIdler = (Math.random() * 2 - 1) * 0.92;
+      // Normalized aperture radius: d_i / 2.40
+      const aperNormRadius = state.d_i / 2.40;
+      const passesAperture = Math.abs(rIdler) <= aperNormRadius;
+
+      state.photons.push({
+        progress: 0,
+        speed: 0.95 + Math.random() * 0.15,
+        rIdler,
+        passesAperture,
+        slitChoice: Math.random() < 0.5 ? -1 : 1,
+        targetU: state.u_s,
+        triggered: false
+      });
+    }
+
+    // Drawing Helpers
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function drawHeader() {
+      // Clean academic presentation banner at top
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 25px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('Two-Photon Coincidence Double-Slit Interference: Role of Idler Detector Area', 36, 38);
+
+      ctx.fillStyle = '#475569';
+      ctx.font = '500 14.5px Inter, sans-serif';
+      ctx.fillText('Spatial post-selection at idler detector Dᵢ controls heralded coherence and fringe visibility V(dᵢ) scanned by Dₛ', 36, 61);
+
+      // Subtle divider line
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(36, 74);
+      ctx.lineTo(LOGICAL_W - 36, 74);
+      ctx.stroke();
+    }
+
+    function drawSchematic() {
+      const cx = SCHEM.crystalX;
+      const cy = SCHEM.crystalY;
+      const diX = SCHEM.diX;
+      const diY = SCHEM.diY;
+      const slitX = SCHEM.slitX;
+      const slitY = SCHEM.slitY;
+      const dsX = SCHEM.dsCenterX + state.u_s * SCHEM.dsHalfSpan;
+      const dsY = SCHEM.dsTrackY;
+
+      // Subtle optical table card background on the left
+      ctx.save();
+      roundRect(ctx, 32, 86, 912, 708, 16);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+
+      // Label for Schematic panel
+      ctx.fillStyle = '#64748b';
+      ctx.font = '700 12px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('SPDC EXPERIMENTAL SETUP', 52, 112);
+
+      // 1. Electrical Coincidence Wires (D_i -> C and D_s -> C)
+      const boxX = SCHEM.boxCX;
+      const boxY = SCHEM.boxCY;
+      const boxW = 92;
+      const boxH = 54;
+
+      const flashStrength = state.coincidenceFlashes.reduce((acc, f) => Math.max(acc, f.alpha), 0);
+
+      ctx.save();
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+
+      // Left wire: D_i top to C left
+      ctx.strokeStyle = flashStrength > 0.05 ? `rgba(16, 185, 129, ${0.4 + 0.6 * flashStrength})` : '#334155';
+      ctx.lineWidth = flashStrength > 0.05 ? 3.5 : 2.2;
+      ctx.beginPath();
+      ctx.moveTo(diX - 18, diY - 36);
+      ctx.lineTo(diX - 32, boxY + boxH / 2);
+      ctx.lineTo(boxX - boxW / 2, boxY + boxH / 2);
+      ctx.stroke();
+
+      // Right wire: D_s top to C right (tracks D_s smoothly!)
+      ctx.beginPath();
+      ctx.moveTo(dsX + 18, dsY - 26);
+      ctx.lineTo(dsX + 34, boxY + boxH / 2);
+      ctx.lineTo(boxX + boxW / 2, boxY + boxH / 2);
+      ctx.stroke();
+
+      // Animated electrical pulses along wires during coincidence flash
+      state.coincidenceFlashes.forEach(f => {
+        const t = 1 - f.alpha; // 0 -> 1
+        // Left pulse
+        const lx = (diX - 32) + ((boxX - boxW / 2) - (diX - 32)) * t;
+        const ly = boxY + boxH / 2;
+        ctx.fillStyle = '#10b981';
+        ctx.beginPath();
+        ctx.arc(lx, ly, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Right pulse
+        const rx = (dsX + 34) + ((boxX + boxW / 2) - (dsX + 34)) * t;
+        ctx.beginPath();
+        ctx.arc(rx, ly, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Coincidence Counter Box 'C'
+      roundRect(ctx, boxX - boxW / 2, boxY, boxW, boxH, 8);
+      ctx.fillStyle = flashStrength > 0.1 ? `rgba(209, 250, 229, ${0.4 + 0.6 * flashStrength})` : '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = flashStrength > 0.1 ? '#059669' : '#1e293b';
+      ctx.lineWidth = flashStrength > 0.1 ? 3 : 2.2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 26px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('C', boxX, boxY + boxH / 2 + 1);
+
+      ctx.fillStyle = '#475569';
+      ctx.font = '600 11px Inter, sans-serif';
+      ctx.fillText('Coincidence Counter', boxX, boxY + boxH + 15);
+      ctx.restore();
+
+      // 2. Purple Pump Laser Beam (entering from bottom into crystal)
+      ctx.save();
+      const pumpGrad = ctx.createLinearGradient(cx - 28, 0, cx + 28, 0);
+      pumpGrad.addColorStop(0, '#6d28d9');
+      pumpGrad.addColorStop(0.5, '#9333ea');
+      pumpGrad.addColorStop(1, '#581c87');
+
+      ctx.fillStyle = pumpGrad;
+      ctx.beginPath();
+      ctx.moveTo(cx - 27, SCHEM.pumpBottomY);
+      ctx.lineTo(cx - 24, cy + 12);
+      ctx.lineTo(cx + 24, cy + 12);
+      ctx.lineTo(cx + 27, SCHEM.pumpBottomY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Bottom end-cap ellipse for 3D cylinder feel
+      ctx.fillStyle = '#7e22ce';
+      ctx.beginPath();
+      ctx.ellipse(cx, SCHEM.pumpBottomY, 27, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Animated upward wavefront ripples inside pump beam
+      ctx.strokeStyle = 'rgba(233, 213, 255, 0.42)';
+      ctx.lineWidth = 2;
+      for (let k = 0; k < 5; k++) {
+        const wy = SCHEM.pumpBottomY - (((state.time * 95 + k * 42) % (SCHEM.pumpBottomY - cy - 15)));
+        ctx.beginPath();
+        ctx.moveTo(cx - 21, wy);
+        ctx.lineTo(cx + 21, wy);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = '#6b21a8';
+      ctx.font = '700 13px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Pump Laser (ωₚ)', cx, SCHEM.pumpBottomY - 22);
+      ctx.restore();
+
+      // 3. Nonlinear SPDC Crystal (3D Isometric Cube)
+      drawCrystalCube(cx, cy);
+
+      // 4. Down-Converted Red Idler Beam (Crystal -> D_i) & Signal Beam (Crystal -> Double Slit -> D_s)
+      ctx.save();
+      // Idler beam cone (left)
+      const idlerGrad = ctx.createLinearGradient(cx, cy, diX, diY);
+      idlerGrad.addColorStop(0, 'rgba(239, 68, 68, 0.56)');
+      idlerGrad.addColorStop(1, 'rgba(248, 113, 113, 0.34)');
+      ctx.fillStyle = idlerGrad;
+      ctx.beginPath();
+      ctx.moveTo(cx - 18, cy + 4);
+      ctx.lineTo(cx + 12, cy - 10);
+      ctx.lineTo(diX + 34, diY - 14);
+      ctx.lineTo(diX - 34, diY + 14);
+      ctx.closePath();
+      ctx.fill();
+
+      // Idler beam footprint ellipse on D_i face
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.38)';
+      ctx.beginPath();
+      ctx.ellipse(diX, diY, 38, 28, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Signal beam cone (Crystal -> Double Slit)
+      const sigGrad = ctx.createLinearGradient(cx, cy, slitX, slitY);
+      sigGrad.addColorStop(0, 'rgba(239, 68, 68, 0.56)');
+      sigGrad.addColorStop(1, 'rgba(248, 113, 113, 0.36)');
+      ctx.fillStyle = sigGrad;
+      ctx.beginPath();
+      ctx.moveTo(cx - 12, cy - 10);
+      ctx.lineTo(cx + 20, cy + 6);
+      ctx.lineTo(slitX + 46, slitY + 8);
+      ctx.lineTo(slitX - 46, slitY - 8);
+      ctx.closePath();
+      ctx.fill();
+
+      // Signal diffracted beams from the two slits up toward D_s scan plane
+      const V = computeVisibility(state.d_i);
+      const slitLeftX = slitX - 18;
+      const slitRightX = slitX + 18;
+
+      const diffGrad1 = ctx.createLinearGradient(slitLeftX, slitY - 35, SCHEM.dsCenterX, dsY + 18);
+      diffGrad1.addColorStop(0, 'rgba(239, 68, 68, 0.32)');
+      diffGrad1.addColorStop(1, 'rgba(239, 68, 68, 0.05)');
+      ctx.fillStyle = diffGrad1;
+      ctx.beginPath();
+      ctx.moveTo(slitLeftX - 5, slitY - 38);
+      ctx.lineTo(slitLeftX + 5, slitY - 38);
+      ctx.lineTo(SCHEM.dsCenterX + SCHEM.dsHalfSpan + 10, dsY + 18);
+      ctx.lineTo(SCHEM.dsCenterX - SCHEM.dsHalfSpan - 10, dsY + 18);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(slitRightX - 5, slitY - 38);
+      ctx.lineTo(slitRightX + 5, slitY - 38);
+      ctx.lineTo(SCHEM.dsCenterX + SCHEM.dsHalfSpan + 10, dsY + 18);
+      ctx.lineTo(SCHEM.dsCenterX - SCHEM.dsHalfSpan - 10, dsY + 18);
+      ctx.closePath();
+      ctx.fill();
+
+      // Subtle wavefront arcs emerging from both slits (opacity scales with spatial coherence V)
+      if (V > 0.08) {
+        ctx.strokeStyle = `rgba(220, 38, 38, ${0.12 + 0.25 * V})`;
+        ctx.lineWidth = 1.4;
+        for (let r = 24; r <= 145; r += 26) {
+          const animR = r + ((state.time * 42) % 26);
+          ctx.beginPath();
+          ctx.arc(slitLeftX, slitY - 38, animR, -Math.PI * 0.78, -Math.PI * 0.18);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(slitRightX, slitY - 38, animR, -Math.PI * 0.82, -Math.PI * 0.22);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+
+      // 5. Double-Slit Mask (3D grey plate with two white vertical slits, matching user schematic)
+      drawDoubleSlitMask(slitX, slitY);
+
+      // 6. Idler Detector D_i + Variable Aperture & Aperture Selector Box
+      drawIdlerDetectorAndAperture(diX, diY);
+
+      // 7. Scanning Signal Detector D_s + Red Double-Headed Arrow + Mini Live Fringe Curve
+      drawSignalDetectorAndMiniFringes(dsX, dsY);
+
+      // 8. Animated Photon Pairs traveling along both arms
+      drawAnimatedPhotons(cx, cy, diX, diY, slitX, slitY, dsX, dsY);
+
+      // Beam labels
+      ctx.save();
+      ctx.fillStyle = '#b91c1c';
+      ctx.font = '700 13px Inter, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('Idler (ωᵢ)', 285, 425);
+      ctx.textAlign = 'left';
+      ctx.fillText('Signal (ωₛ)', 575, 495);
+      ctx.restore();
+    }
+
+    function drawCrystalCube(cx, cy) {
+      const w = 96;
+      const h = 84;
+      const dx = 18;
+      const dy = -14;
+
+      ctx.save();
+      // Back/top translucent crystal faces
+      ctx.fillStyle = 'rgba(203, 213, 225, 0.75)';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2;
+
+      // Top face
+      ctx.beginPath();
+      ctx.moveTo(cx - w / 2, cy - h / 2);
+      ctx.lineTo(cx - w / 2 + dx, cy - h / 2 + dy);
+      ctx.lineTo(cx + w / 2 + dx, cy - h / 2 + dy);
+      ctx.lineTo(cx + w / 2, cy - h / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Right side face
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.72)';
+      ctx.beginPath();
+      ctx.moveTo(cx + w / 2, cy - h / 2);
+      ctx.lineTo(cx + w / 2 + dx, cy - h / 2 + dy);
+      ctx.lineTo(cx + w / 2 + dx, cy + h / 2 + dy);
+      ctx.lineTo(cx + w / 2, cy + h / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Front face
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.78)';
+      ctx.beginPath();
+      ctx.rect(cx - w / 2, cy - h / 2, w, h);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing nonlinear interaction core inside crystal
+      const pulse = 0.75 + 0.25 * Math.sin(state.time * 7);
+      const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, 28 * pulse);
+      glow.addColorStop(0, 'rgba(244, 63, 94, 0.95)');
+      glow.addColorStop(0.55, 'rgba(168, 85, 247, 0.55)');
+      glow.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 28 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#1e293b';
+      ctx.font = '700 12px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('Nonlinear Crystal', cx + w / 2 + 24, cy + 4);
+      ctx.fillStyle = '#64748b';
+      ctx.font = '500 11px Inter, sans-serif';
+      ctx.fillText('(SPDC Source)', cx + w / 2 + 24, cy + 19);
+      ctx.restore();
+    }
+
+    function drawDoubleSlitMask(sx, sy) {
+      const w = 104;
+      const h = 76;
+      const dx = 10;
+      const dy = -8;
+
+      ctx.save();
+      // Top edge
+      ctx.fillStyle = '#94a3b8';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(sx - w / 2, sy - h / 2);
+      ctx.lineTo(sx - w / 2 + dx, sy - h / 2 + dy);
+      ctx.lineTo(sx + w / 2 + dx, sy - h / 2 + dy);
+      ctx.lineTo(sx + w / 2, sy - h / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Right edge
+      ctx.fillStyle = '#64748b';
+      ctx.beginPath();
+      ctx.moveTo(sx + w / 2, sy - h / 2);
+      ctx.lineTo(sx + w / 2 + dx, sy - h / 2 + dy);
+      ctx.lineTo(sx + w / 2 + dx, sy + h / 2 + dy);
+      ctx.lineTo(sx + w / 2, sy + h / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Front grey plate
+      ctx.fillStyle = '#94a3b8';
+      ctx.beginPath();
+      ctx.rect(sx - w / 2, sy - h / 2, w, h);
+      ctx.fill();
+      ctx.stroke();
+
+      // Two white vertical slits
+      const slitW = 10;
+      const slitH = 62;
+      const slitOffset = 18;
+
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1.5;
+
+      // Left slit
+      ctx.fillRect(sx - slitOffset - slitW / 2, sy - slitH / 2, slitW, slitH);
+      ctx.strokeRect(sx - slitOffset - slitW / 2, sy - slitH / 2, slitW, slitH);
+
+      // Right slit
+      ctx.fillRect(sx + slitOffset - slitW / 2, sy - slitH / 2, slitW, slitH);
+      ctx.strokeRect(sx + slitOffset - slitW / 2, sy - slitH / 2, slitW, slitH);
+
+      // Red signal illumination oval across slits
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.42)';
+      ctx.beginPath();
+      ctx.ellipse(sx, sy + 2, 46, 17, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#334155';
+      ctx.font = '700 12px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('Double Slit', sx + w / 2 + 16, sy + 2);
+      ctx.restore();
+    }
+
+    function drawIdlerDetectorAndAperture(diX, diY) {
+      ctx.save();
+      // Cylindrical body of detector D_i tilted toward crystal
+      ctx.save();
+      ctx.translate(diX, diY);
+      ctx.rotate(-0.46);
+
+      // Cylinder body
+      const cylGrad = ctx.createLinearGradient(-24, 0, 24, 0);
+      cylGrad.addColorStop(0, '#94a3b8');
+      cylGrad.addColorStop(0.5, '#cbd5e1');
+      cylGrad.addColorStop(1, '#64748b');
+      ctx.fillStyle = cylGrad;
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2;
+
+      ctx.beginPath();
+      ctx.moveTo(-24, -44);
+      ctx.lineTo(-24, 8);
+      ctx.arc(0, 8, 24, Math.PI, 0, true);
+      ctx.lineTo(24, -44);
+      ctx.arc(0, -44, 24, 0, Math.PI, true);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Front circular detector face
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath();
+      ctx.arc(0, 8, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Red beam glow over face
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.25)';
+      ctx.beginPath();
+      ctx.arc(0, 8, 24, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Variable Iris / Aperture Mask on front of D_i
+      // Maps d_i in [0.08, 2.40] mm to visual radius in [4.5, 22] px
+      const norm = (state.d_i - 0.08) / (2.40 - 0.08);
+      const holeR = 4.5 + norm * 17.5;
+
+      // Dark metallic iris ring outside the open aperture
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.beginPath();
+      ctx.arc(0, 8, 23.5, 0, Math.PI * 2);
+      ctx.arc(0, 8, holeR, 0, Math.PI * 2, true);
+      ctx.fill();
+
+      // Crisp inner aperture ring
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, 8, holeR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.restore();
+
+      // Label D_i
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 22px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('D', diX + 34, diY - 24);
+      ctx.font = '700 15px Inter, sans-serif';
+      ctx.fillText('i', diX + 50, diY - 19);
+
+      ctx.fillStyle = '#475569';
+      ctx.font = '600 11.5px Inter, sans-serif';
+      ctx.fillText(`Aperture dᵢ = ${state.d_i.toFixed(2)} mm`, diX + 34, diY - 3);
+
+      // Aperture Selector Plate (3 holes: small, medium, large) connected to D_i aperture
+      const wx = SCHEM.wheelX;
+      const wy = SCHEM.wheelY;
+      const plateW = 46;
+      const plateH = 126;
+
+      // Connector arm from top hole of selector plate to D_i aperture
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(wx, wy - plateH / 2);
+      ctx.lineTo(wx, wy - plateH / 2 - 18);
+      ctx.lineTo(diX - 3, diY + 7);
+      ctx.stroke();
+
+      // White rectangular aperture slide/wheel card
+      roundRect(ctx, wx - plateW / 2, wy - plateH / 2, plateW, plateH, 6);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Three preset circles (Small, Medium, Large)
+      const holes = [
+        { y: wy - 38, r: 5.5, val: 0.15, label: 'Small' },
+        { y: wy,      r: 9.5, val: 0.85, label: 'Med' },
+        { y: wy + 38, r: 14.0, val: 2.15, label: 'Large' }
+      ];
+
+      holes.forEach(h => {
+        const isSelected = Math.abs(state.d_i - h.val) < 0.08;
+        ctx.fillStyle = isSelected ? '#10b981' : '#0f172a';
+        ctx.beginPath();
+        ctx.arc(wx, h.y, h.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (isSelected) {
+          ctx.strokeStyle = '#059669';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(wx, h.y, h.r + 4, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      });
+
+      ctx.fillStyle = '#475569';
+      ctx.font = '600 11px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Variable', wx, wy + plateH / 2 + 15);
+      ctx.fillText('Aperture', wx, wy + plateH / 2 + 28);
+      ctx.restore();
+    }
+
+    function drawSignalDetectorAndMiniFringes(dsX, dsY) {
+      const trackCenter = SCHEM.dsCenterX;
+      const halfSpan = SCHEM.dsHalfSpan;
+      const V = computeVisibility(state.d_i);
+
+      ctx.save();
+      // 1. Live Mini Coincidence Fringe Curve right above D_s (matching user schematic)
+      const curveBaseY = dsY + 78;
+      const curveMaxH = 74;
+      const samples = 140;
+
+      // Optional faint incoherent envelope reference
+      if (state.showEnvelope) {
+        ctx.strokeStyle = 'rgba(245, 158, 11, 0.55)';
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        for (let i = 0; i <= samples; i++) {
+          const u = -1 + (2 * i) / samples;
+          const px = trackCenter + u * halfSpan;
+          const py = curveBaseY - incoherentEnvelope(u) * 2 * curveMaxH;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Main live coincidence fringe curve
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let i = 0; i <= samples; i++) {
+        const u = -1 + (2 * i) / samples;
+        const px = trackCenter + u * halfSpan;
+        const py = curveBaseY - coincidenceIntensity(u, V) * curveMaxH;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      // Current D_s sample point dot on mini curve
+      const curVal = coincidenceIntensity(state.u_s, V);
+      const dotY = curveBaseY - curVal * curveMaxH;
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(dsX, dotY, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 2. Red Double-Headed Scan Arrow across D_s path
+      const arrowY = dsY + 14;
+      const leftX = trackCenter - halfSpan - 12;
+      const rightX = trackCenter + halfSpan + 12;
+
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(leftX, arrowY);
+      ctx.lineTo(rightX, arrowY);
+      ctx.stroke();
+
+      // Left arrowhead
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.moveTo(leftX - 2, arrowY);
+      ctx.lineTo(leftX + 10, arrowY - 6);
+      ctx.lineTo(leftX + 10, arrowY + 6);
+      ctx.closePath();
+      ctx.fill();
+
+      // Right arrowhead
+      ctx.beginPath();
+      ctx.moveTo(rightX + 2, arrowY);
+      ctx.lineTo(rightX - 10, arrowY - 6);
+      ctx.lineTo(rightX - 10, arrowY + 6);
+      ctx.closePath();
+      ctx.fill();
+
+      // 3. Scanning Detector D_s (Cylindrical body tilted toward double slit)
+      ctx.save();
+      ctx.translate(dsX, dsY);
+      ctx.rotate(0.58);
+
+      const cylGrad = ctx.createLinearGradient(-22, 0, 22, 0);
+      cylGrad.addColorStop(0, '#94a3b8');
+      cylGrad.addColorStop(0.5, '#cbd5e1');
+      cylGrad.addColorStop(1, '#64748b');
+      ctx.fillStyle = cylGrad;
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2;
+
+      ctx.beginPath();
+      ctx.moveTo(-21, -38);
+      ctx.lineTo(-21, 8);
+      ctx.arc(0, 8, 21, Math.PI, 0, true);
+      ctx.lineTo(21, -38);
+      ctx.arc(0, -38, 21, 0, Math.PI, true);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Front circular face of D_s (pinhole/scanning detector)
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath();
+      ctx.arc(0, 8, 21, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+
+      // Label D_s
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 22px Inter, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('D', dsX - 30, dsY - 16);
+      ctx.font = '700 15px Inter, sans-serif';
+      ctx.fillText('s', dsX - 21, dsY - 12);
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = '600 11px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Scanning Detector (drag or auto-scan)', trackCenter, arrowY + 17);
+      ctx.restore();
+    }
+
+    function drawAnimatedPhotons(cx, cy, diX, diY, slitX, slitY, dsX, dsY) {
+      ctx.save();
+      state.photons.forEach(p => {
+        const t = p.progress;
+
+        // Idler photon position (from crystal to D_i)
+        const perpX = -(diY - cy);
+        const perpY = (diX - cx);
+        const perpLen = Math.hypot(perpX, perpY) || 1;
+        const offI = p.rIdler * 24 * t;
+        const ix = cx + (diX - cx) * t + (perpX / perpLen) * offI;
+        const iy = cy + (diY - cy) * t + (perpY / perpLen) * offI;
+
+        // Draw idler photon dot (fades out if blocked by small aperture near t > 0.96)
+        let idlerAlpha = 1;
+        if (!p.passesAperture && t > 0.94) {
+          idlerAlpha = Math.max(0, 1 - (t - 0.94) / 0.12);
+        }
+        if (idlerAlpha > 0) {
+          ctx.fillStyle = p.passesAperture
+            ? `rgba(220, 38, 38, ${0.92 * idlerAlpha})`
+            : `rgba(148, 163, 184, ${0.85 * idlerAlpha})`;
+          ctx.beginPath();
+          ctx.arc(ix, iy, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Signal photon position (crystal -> double slit -> D_s plane)
+        let sx, sy;
+        const slitMidX = slitX + p.slitChoice * 18;
+        const slitMidY = slitY - 10;
+        if (t < 0.52) {
+          const u1 = t / 0.52;
+          sx = cx + (slitMidX - cx) * u1;
+          sy = cy + (slitMidY - cy) * u1;
+        } else {
+          const u2 = (t - 0.52) / 0.48;
+          const destX = SCHEM.dsCenterX + p.targetU * SCHEM.dsHalfSpan;
+          const destY = dsY;
+          sx = slitMidX + (destX - slitMidX) * u2;
+          sy = slitMidY + (destY - slitMidY) * u2;
+        }
+
+        ctx.fillStyle = 'rgba(220, 38, 38, 0.92)';
+        ctx.beginPath();
+        ctx.arc(sx, sy, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+    }
+
+    function drawAnalyticalFringePlot() {
+      const { x, y, w, h } = PLOT;
+      const V = computeVisibility(state.d_i);
+
+      ctx.save();
+      // Card background
+      roundRect(ctx, x, y, w, h, 16);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Title & Formula Header
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 16px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('Coincidence Interference Pattern C(xₛ)', x + 22, y + 30);
+
+      ctx.fillStyle = '#475569';
+      ctx.font = '500 12.5px JetBrains Mono, monospace';
+      ctx.fillText('C(xₛ) = C₀ sinc²(βxₛ) [ 1 + V(dᵢ) cos(2αxₛ) ]', x + 22, y + 51);
+
+      // Plot inner region
+      const padL = 56;
+      const padR = 24;
+      const padT = 72;
+      const padB = 46;
+      const innerX = x + padL;
+      const innerY = y + padT;
+      const innerW = w - padL - padR;
+      const innerH = h - padT - padB;
+
+      // White plot background
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(innerX, innerY, innerW, innerH);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(innerX, innerY, innerW, innerH);
+
+      // Horizontal gridlines (0, 0.25, 0.50, 0.75, 1.00)
+      ctx.font = '500 11px JetBrains Mono, monospace';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      for (let g = 0; g <= 4; g++) {
+        const frac = g / 4;
+        const gy = innerY + innerH - frac * innerH;
+        ctx.strokeStyle = g === 0 ? '#94a3b8' : '#f1f5f9';
+        ctx.beginPath();
+        ctx.moveTo(innerX, gy);
+        ctx.lineTo(innerX + innerW, gy);
+        ctx.stroke();
+
+        ctx.fillStyle = '#64748b';
+        ctx.fillText(frac.toFixed(2), innerX - 8, gy);
+      }
+
+      // Vertical center axis x_s = 0
+      const zeroX = innerX + innerW / 2;
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.moveTo(zeroX, innerY);
+      ctx.lineTo(zeroX, innerY + innerH);
+      ctx.stroke();
+
+      // Axis labels
+      ctx.save();
+      ctx.translate(x + 17, innerY + innerH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = '#334155';
+      ctx.font = '700 12px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Normalized Coincidence Rate C(xₛ) / C₀', 0, 0);
+      ctx.restore();
+
+      ctx.fillStyle = '#334155';
+      ctx.font = '700 12px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Signal Detector Transverse Position xₛ (mm)', innerX + innerW / 2, y + h - 14);
+
+      // X-axis tick labels (-2, -1, 0, +1, +2 mm)
+      ctx.font = '500 11px JetBrains Mono, monospace';
+      ctx.fillStyle = '#64748b';
+      [-2, -1, 0, 1, 2].forEach(val => {
+        const tx = innerX + ((val + 2) / 4) * innerW;
+        ctx.fillText(`${val > 0 ? '+' : ''}${val}`, tx, innerY + innerH + 15);
+      });
+
+      const N = 320;
+
+      // Optional Incoherent Single-Slit Sum Envelope (dashed amber curve)
+      if (state.showEnvelope) {
+        ctx.strokeStyle = '#f59e0b';
+        ctx.setLineDash([6, 5]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i <= N; i++) {
+          const u = -1 + (2 * i) / N;
+          const px = innerX + (i / N) * innerW;
+          const py = innerY + innerH - incoherentEnvelope(u) * innerH;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Shaded area under coincidence curve
+      const areaGrad = ctx.createLinearGradient(0, innerY, 0, innerY + innerH);
+      areaGrad.addColorStop(0, 'rgba(239, 68, 68, 0.24)');
+      areaGrad.addColorStop(1, 'rgba(239, 68, 68, 0.02)');
+      ctx.fillStyle = areaGrad;
+      ctx.beginPath();
+      ctx.moveTo(innerX, innerY + innerH);
+      for (let i = 0; i <= N; i++) {
+        const u = -1 + (2 * i) / N;
+        const px = innerX + (i / N) * innerW;
+        const py = innerY + innerH - coincidenceIntensity(u, V) * innerH;
+        ctx.lineTo(px, py);
+      }
+      ctx.lineTo(innerX + innerW, innerY + innerH);
+      ctx.closePath();
+      ctx.fill();
+
+      // Main coincidence interference curve
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (let i = 0; i <= N; i++) {
+        const u = -1 + (2 * i) / N;
+        const px = innerX + (i / N) * innerW;
+        const py = innerY + innerH - coincidenceIntensity(u, V) * innerH;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      // Live scanning cursor vertical line & dot
+      const curFrac = (state.u_s + 1) / 2;
+      const curX = innerX + curFrac * innerW;
+      const curI = coincidenceIntensity(state.u_s, V);
+      const curY = innerY + innerH - curI * innerH;
+
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(curX, innerY);
+      ctx.lineTo(curX, innerY + innerH);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(curX, curY, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(curX, curY, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Legend badge inside top-right of plot
+      const legX = innerX + innerW - 210;
+      const legY = innerY + 10;
+      roundRect(ctx, legX, legY, 200, state.showEnvelope ? 48 : 28, 8);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+      ctx.fill();
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.moveTo(legX + 10, legY + 14);
+      ctx.lineTo(legX + 32, legY + 14);
+      ctx.stroke();
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '600 11px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(`Coincidences (V = ${(V * 100).toFixed(0)}%)`, legX + 38, legY + 15);
+
+      if (state.showEnvelope) {
+        ctx.strokeStyle = '#f59e0b';
+        ctx.setLineDash([5, 4]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(legX + 10, legY + 34);
+        ctx.lineTo(legX + 32, legY + 34);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#92400e';
+        ctx.fillText('Incoherent Sum (V = 0)', legX + 38, legY + 35);
+      }
+
+      ctx.restore();
+    }
+
+    function drawVisibilityCurvePlot() {
+      const { x, y, w, h } = VIS_PLOT;
+      const curV = computeVisibility(state.d_i);
+
+      ctx.save();
+      roundRect(ctx, x, y, w, h, 16);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 14.5px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('Fringe Visibility V vs. Idler Detector Diameter dᵢ', x + 22, y + 25);
+
+      const padL = 56;
+      const padR = 24;
+      const padT = 38;
+      const padB = 36;
+      const innerX = x + padL;
+      const innerY = y + padT;
+      const innerW = w - padL - padR;
+      const innerH = h - padT - padB;
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(innerX, innerY, innerW, innerH);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(innerX, innerY, innerW, innerH);
+
+      // Horizontal gridlines (0%, 50%, 100%)
+      ctx.font = '500 10.5px JetBrains Mono, monospace';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      [0, 0.5, 1].forEach(val => {
+        const gy = innerY + innerH - val * innerH;
+        ctx.strokeStyle = val === 0 ? '#94a3b8' : '#f1f5f9';
+        ctx.beginPath();
+        ctx.moveTo(innerX, gy);
+        ctx.lineTo(innerX + innerW, gy);
+        ctx.stroke();
+
+        ctx.fillStyle = '#64748b';
+        ctx.fillText(`${Math.round(val * 100)}%`, innerX - 8, gy);
+      });
+
+      // X-axis ticks (0.2 to 2.4 mm)
+      ctx.textAlign = 'center';
+      [0.2, 0.6, 1.0, 1.4, 1.8, 2.2].forEach(dVal => {
+        const tx = innerX + ((dVal - 0.08) / (2.40 - 0.08)) * innerW;
+        ctx.fillStyle = '#64748b';
+        ctx.fillText(dVal.toFixed(1), tx, innerY + innerH + 13);
+      });
+
+      ctx.fillStyle = '#334155';
+      ctx.font = '700 11.5px Inter, sans-serif';
+      ctx.fillText('Idler Detector Diameter dᵢ (mm)   [Area Aᵢ = π(dᵢ/2)²]', innerX + innerW / 2, y + h - 10);
+
+      // Draw V(d_i) curve
+      const N = 160;
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      for (let i = 0; i <= N; i++) {
+        const dVal = 0.08 + ((2.40 - 0.08) * i) / N;
+        const vVal = computeVisibility(dVal);
+        const px = innerX + (i / N) * innerW;
+        const py = innerY + innerH - vVal * innerH;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      // Current operating point marker on V(d_i)
+      const opX = innerX + ((state.d_i - 0.08) / (2.40 - 0.08)) * innerW;
+      const opY = innerY + innerH - curV * innerH;
+
+      ctx.strokeStyle = 'rgba(2, 132, 199, 0.35)';
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(opX, innerY + innerH);
+      ctx.lineTo(opX, opY);
+      ctx.lineTo(innerX, opY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#0284c7';
+      ctx.beginPath();
+      ctx.arc(opX, opY, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(opX, opY, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Callout pill next to operating dot
+      const tagX = Math.min(opX + 12, innerX + innerW - 145);
+      const tagY = Math.max(opY - 22, innerY + 6);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '700 11px JetBrains Mono, monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(`dᵢ=${state.d_i.toFixed(2)}mm → V=${(curV * 100).toFixed(1)}%`, tagX, tagY + 8);
+
+      ctx.restore();
+    }
+
+    // Main Animation Loop
+    let lastTimestamp = 0;
+    function animate(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
+      lastTimestamp = timestamp;
+
+      state.time += dt;
+
+      // Update D_s scan motion when playing and not manually dragged
+      if (state.isPlaying && !state.isDraggingDs) {
+        state.scanPhase += dt * 0.72;
+        state.u_s = Math.sin(state.scanPhase);
+      }
+
+      // Spawn correlated photon pairs
+      if (state.time - state.lastSpawnTime > 0.24) {
+        spawnPhotonPair();
+        state.lastSpawnTime = state.time;
+      }
+
+      // Advance photon packets and trigger coincidence flashes
+      const V = computeVisibility(state.d_i);
+      for (let i = state.photons.length - 1; i >= 0; i--) {
+        const p = state.photons[i];
+        p.progress += dt * p.speed;
+
+        if (!p.triggered && p.progress >= 1.0) {
+          p.triggered = true;
+          // Coincidence probability scales with both passing idler aperture & interference pattern at D_s
+          const prob = coincidenceIntensity(state.u_s, V);
+          if (p.passesAperture && Math.random() < (0.25 + 0.75 * prob)) {
+            state.coincidenceFlashes.push({ alpha: 1.0 });
+          }
+        }
+
+        if (p.progress >= 1.08) {
+          state.photons.splice(i, 1);
+        }
+      }
+
+      // Decay coincidence wire flashes
+      for (let i = state.coincidenceFlashes.length - 1; i >= 0; i--) {
+        state.coincidenceFlashes[i].alpha -= dt * 2.4;
+        if (state.coincidenceFlashes[i].alpha <= 0) {
+          state.coincidenceFlashes.splice(i, 1);
+        }
+      }
+
+      // Render logical 1600x820 scene scaled to physical canvas
+      ctx.save();
+      const scaleX = canvas.width / LOGICAL_W;
+      const scaleY = canvas.height / LOGICAL_H;
+      ctx.scale(scaleX, scaleY);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+      drawHeader();
+      drawSchematic();
+      drawAnalyticalFringePlot();
+      drawVisibilityCurvePlot();
+
+      ctx.restore();
+      requestAnimationFrame(animate);
+    }
+
+    window.onload = function () {
+      syncUI();
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>

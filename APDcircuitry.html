@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Geiger-Mode APD (SPAD) Quenching Circuitry &amp; Waveforms</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #050811;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #stage-wrapper {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    /* Strictly locked 16:9 presentation stage */
+    #presentation-stage {
+      aspect-ratio: 16 / 9;
+      width: min(100vw, calc(100vh * (16 / 9)));
+      height: min(100vh, calc(100vw * (9 / 16)));
+      background-color: #0b1120;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 25px 70px rgba(0, 0, 0, 0.88), 0 0 0 1px rgba(148, 163, 184, 0.18);
+      display: flex;
+      flex-direction: column;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .ctrl-btn {
+      transition: all 0.14s ease;
+      cursor: pointer;
+    }
+    .ctrl-btn:active {
+      transform: scale(0.97);
+    }
+    input[type="range"] {
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage-wrapper">
+    <div id="presentation-stage">
+      <!-- Top Header Bar (56px / 900px = 6.22%) -->
+      <header class="w-full h-[6.22%] px-5 bg-slate-950/95 border-b border-slate-800/90 flex items-center justify-between shrink-0 z-10">
+        <div class="flex items-center gap-3">
+          <span class="w-2.5 h-2.5 rounded-full bg-rose-400 shadow-[0_0_10px_#fb7185]"></span>
+          <h1 class="text-slate-100 font-bold tracking-tight text-[clamp(12px,1.12vw,18.5px)]">
+            Geiger-Mode APD (SPAD) Circuitry: <span class="text-rose-400 font-semibold">Passive vs. Active Quenching &amp; Reset</span>
+          </h1>
+          <span class="hidden md:inline-block text-[clamp(9px,0.72vw,11.5px)] mono text-slate-400 bg-slate-900 px-2 py-0.5 rounded border border-slate-800">
+            V_bias = V_br + V_ex &bull; Avalanche Breakdown &amp; Recovery
+          </span>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <!-- Live Phase Indicator Pill -->
+          <div id="phasePill" class="mono text-[clamp(9px,0.74vw,11.5px)] px-2.5 py-1 rounded-md bg-slate-900 border border-slate-700 text-emerald-300 flex items-center gap-1.5">
+            <span id="phaseDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="phaseLabel">PHASE 1: QUIESCENT (ARMED)</span>
+          </div>
+
+          <!-- Active Topology Badge -->
+          <div id="topoBadge" class="mono font-semibold text-[clamp(9.5px,0.78vw,12.5px)] px-3 py-1 rounded-md bg-cyan-950/80 border border-cyan-500/50 text-cyan-300">
+            PASSIVE QUENCHING (PQC)
+          </div>
+        </div>
+      </header>
+
+      <!-- Main 1600 x 780 Workspace (86.67% of 900px) -->
+      <main class="relative w-full h-[86.67%] flex overflow-hidden">
+        <!-- LEFT / CENTER: HIGH-CONTRAST SVG SCHEMATIC (1030 x 780 logical space) -->
+        <section class="w-[64.375%] h-full border-r border-slate-800/90 bg-[#0b1120] relative">
+          <svg id="circuitSvg" viewBox="0 0 1030 780" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <!-- Subtle Background Grid -->
+              <pattern id="gridPattern" width="32" height="32" patternUnits="userSpaceOnUse">
+                <path d="M 32 0 L 0 0 0 32" fill="none" stroke="rgba(148,163,184,0.05)" stroke-width="1" />
+              </pattern>
+
+              <!-- Glow Filters -->
+              <filter id="glowCyan" x="-25%" y="-25%" width="150%" height="150%">
+                <feGaussianBlur stdDeviation="3.5" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+              <filter id="glowRose" x="-30%" y="-30%" width="160%" height="160%">
+                <feGaussianBlur stdDeviation="5" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+              <filter id="glowAmber" x="-25%" y="-25%" width="150%" height="150%">
+                <feGaussianBlur stdDeviation="3" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+
+              <!-- Arrow Markers -->
+              <marker id="arrowCyan" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#22d3ee" />
+              </marker>
+              <marker id="arrowRose" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#fb7185" />
+              </marker>
+              <marker id="arrowEmerald" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#34d399" />
+              </marker>
+              <marker id="arrowAmber" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#fbbf24" />
+              </marker>
+            </defs>
+
+            <!-- Grid Background -->
+            <rect width="1030" height="780" fill="url(#gridPattern)" />
+
+            <!-- Section Title & Live Physics Readout Strip -->
+            <text x="26" y="30" fill="#f1f5f9" font-family="Inter, sans-serif" font-weight="700" font-size="14.5">
+              1. GEIGER-MODE SPAD EQUIVALENT &amp; QUENCHING CIRCUIT SCHEMATIC
+            </text>
+            <text id="svgSubtitle" x="26" y="49" fill="#94a3b8" font-family="Inter, sans-serif" font-size="12">
+              High ballast resistor R_q limits avalanche current; diode capacitance C_d discharges toward V_br then recharges via τ_rc = R_q(C_d + C_p).
+            </text>
+
+            <!-- Live Circuit Telemetry Strip -->
+            <g transform="translate(26, 62)">
+              <rect x="0" y="0" width="978" height="34" rx="8" fill="#0f172a" stroke="rgba(148,163,184,0.22)" stroke-width="1.2" />
+              <text id="telemetryVdiode" x="16" y="21.5" fill="#22d3ee" font-family="JetBrains Mono, monospace" font-weight="700" font-size="12">
+                V_diode = 115.0 V (&gt; V_br = 100 V)
+              </text>
+              <text id="telemetryIapd" x="315" y="21.5" fill="#fb7185" font-family="JetBrains Mono, monospace" font-weight="600" font-size="12">
+                I_apd = 0.00 mA
+              </text>
+              <text id="telemetryVout" x="530" y="21.5" fill="#34d399" font-family="JetBrains Mono, monospace" font-weight="600" font-size="12">
+                V_out = 0.00 V
+              </text>
+              <text id="telemetryTau" x="720" y="21.5" fill="#fbbf24" font-family="JetBrains Mono, monospace" font-weight="600" font-size="12">
+                τ_rec = 18.0 ns
+              </text>
+            </g>
+
+            <!-- ==================== MAIN SCHEMATIC WIRES & NODES ==================== -->
+            <!-- Top Bias Rail: V_bias = V_br + V_ex at y = 145 -->
+            <!-- Left Vertical Branch (Quench / Ballast Path) at x = 250 -->
+            <!-- Center SPAD Core Branch at x = 520 -->
+            <!-- Right Sense / Output / Active Control Path at x = 790 -->
+            <!-- Bottom Common Ground Reference Rail at y = 585 -->
+
+            <!-- Ground Bus (y = 585) -->
+            <line x1="170" y1="585" x2="880" y2="585" stroke="#64748b" stroke-width="2.5" />
+            <!-- Ground Symbol -->
+            <g transform="translate(520, 585)">
+              <line x1="0" y1="0" x2="0" y2="14" stroke="#94a3b8" stroke-width="2.2" />
+              <line x1="-18" y1="14" x2="18" y2="14" stroke="#cbd5e1" stroke-width="2.5" />
+              <line x1="-11" y1="21" x2="11" y2="21" stroke="#94a3b8" stroke-width="2" />
+              <line x1="-5" y1="28" x2="5" y2="28" stroke="#64748b" stroke-width="1.8" />
+              <text x="24" y="22" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="11">GND (0 V)</text>
+            </g>
+
+            <!-- Bias Supply Block on Far Left (x = 170, y = 145 .. 585) -->
+            <line x1="170" y1="145" x2="250" y2="145" stroke="#94a3b8" stroke-width="2.4" />
+            <line x1="170" y1="145" x2="170" y2="332" stroke="#94a3b8" stroke-width="2.4" />
+            <line x1="170" y1="398" x2="170" y2="585" stroke="#94a3b8" stroke-width="2.4" />
+
+            <!-- DC Reverse Bias Source Symbol -->
+            <g transform="translate(170, 365)">
+              <circle cx="0" cy="0" r="32" fill="#0f172a" stroke="#38bdf8" stroke-width="2.2" />
+              <!-- Long + line & short - line -->
+              <line x1="-12" y1="-9" x2="12" y2="-9" stroke="#38bdf8" stroke-width="2.4" />
+              <line x1="-7" y1="7" x2="7" y2="7" stroke="#38bdf8" stroke-width="3.2" />
+              <text x="42" y="-6" fill="#7dd3fc" font-family="JetBrains Mono, monospace" font-weight="700" font-size="12">V_bias</text>
+              <text id="svgVbiasVal" x="42" y="10" fill="#bae6fd" font-family="JetBrains Mono, monospace" font-size="11">= V_br + 15V</text>
+              <text x="42" y="25" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="10">(V_br = 100V)</text>
+            </g>
+
+            <!-- Top Rail from Bias (x=250) across to SPAD Cathode Node N_cath (x=520) and Sense/Active branch (x=790) -->
+            <line x1="250" y1="145" x2="520" y2="145" stroke="#94a3b8" stroke-width="2.4" />
+            <line x1="520" y1="145" x2="790" y2="145" stroke="#94a3b8" stroke-width="2.4" />
+
+            <!-- ==================== LEFT BRANCH: QUENCH PATH (x = 250) ==================== -->
+            <line x1="250" y1="145" x2="250" y2="215" stroke="#94a3b8" stroke-width="2.4" />
+            <line x1="250" y1="315" x2="250" y2="395" stroke="#94a3b8" stroke-width="2.4" />
+
+            <!-- Ballast / Quench Resistor R_q (y = 215 .. 315) -->
+            <g id="rqGroup" transform="translate(250, 215)">
+              <rect x="-56" y="8" width="112" height="84" rx="8" fill="#0f172a" stroke="rgba(251,191,36,0.35)" stroke-width="1.2" stroke-dasharray="4,3" />
+              <polyline points="0,0 0,14 -12,21 12,33 -12,45 12,57 -12,69 12,81 0,88 0,100"
+                        fill="none" stroke="#fbbf24" stroke-width="2.5" stroke-linejoin="round" />
+              <text x="64" y="42" fill="#fcd34d" font-family="JetBrains Mono, monospace" font-weight="700" font-size="13">R_q</text>
+              <text id="svgRqVal" x="64" y="59" fill="#fde68a" font-family="JetBrains Mono, monospace" font-size="11.5">100 kΩ</text>
+              <text id="svgRqRole" x="64" y="75" fill="#94a3b8" font-family="Inter, sans-serif" font-size="10.5">Ballast / Quench</text>
+            </g>
+
+            <!-- Active Quench Switch S_q (shown prominently in AQC mode at y = 395 .. 485) -->
+            <g id="aqcQuenchSwitch" transform="translate(250, 395)">
+              <rect x="-62" y="6" width="124" height="82" rx="8" fill="rgba(244,63,94,0.08)" stroke="rgba(251,113,133,0.45)" stroke-width="1.3" />
+              <text x="0" y="21" text-anchor="middle" fill="#fda4af" font-family="JetBrains Mono, monospace" font-weight="700" font-size="11">SW_QUENCH</text>
+              <!-- Switch contact terminals -->
+              <circle cx="0" cy="34" r="4" fill="#0f172a" stroke="#fb7185" stroke-width="2" />
+              <circle cx="0" cy="72" r="4" fill="#0f172a" stroke="#fb7185" stroke-width="2" />
+              <!-- Moving switch blade -->
+              <line id="sqBlade" x1="0" y1="34" x2="22" y2="66" stroke="#fb7185" stroke-width="2.8" stroke-linecap="round" />
+              <text id="sqStateText" x="68" y="55" fill="#fda4af" font-family="JetBrains Mono, monospace" font-weight="600" font-size="11">OPEN</text>
+            </g>
+            <line id="sqToGnd" x1="250" y1="483" x2="250" y2="585" stroke="#94a3b8" stroke-width="2.2" />
+
+            <!-- ==================== CENTER BRANCH: SPAD DIODE + CAPACITANCES (x = 520) ==================== -->
+            <!-- Wire from Top Rail (y=145) down to Cathode Node N_d (y=225) -->
+            <line x1="520" y1="145" x2="520" y2="225" stroke="#22d3ee" stroke-width="2.6" />
+
+            <!-- Node V_diode Callout Badge -->
+            <g transform="translate(520, 205)">
+              <circle cx="0" cy="0" r="4.5" fill="#22d3ee" />
+              <rect x="12" y="-13" width="154" height="26" rx="6" fill="#082f49" stroke="#22d3ee" stroke-width="1.3" />
+              <text id="svgNodeVdiode" x="20" y="4" fill="#67e8f9" font-family="JetBrains Mono, monospace" font-weight="700" font-size="11.5">V_diode = 115.0 V</text>
+            </g>
+
+            <!-- SPAD Avalanche Photodiode Symbol (Cathode top at y=225, Anode bottom at y=345) -->
+            <g id="spadDiodeGroup" transform="translate(520, 225)">
+              <!-- Diode housing box -->
+              <rect x="-52" y="14" width="104" height="92" rx="10" fill="rgba(15,23,42,0.92)" stroke="#38bdf8" stroke-width="1.6" />
+              <!-- Lead in & out -->
+              <line x1="0" y1="0" x2="0" y2="34" stroke="#e2e8f0" stroke-width="2.4" />
+              <line x1="0" y1="86" x2="0" y2="120" stroke="#e2e8f0" stroke-width="2.4" />
+
+              <!-- Triangle (p-side, pointing UP toward cathode for reverse bias) -->
+              <polygon points="-20,86 20,86 0,46" fill="rgba(56,189,248,0.22)" stroke="#38bdf8" stroke-width="2.4" />
+              <!-- Cathode bar with avalanche kinks -->
+              <polyline points="-22,42 -12,46 12,46 22,50" fill="none" stroke="#38bdf8" stroke-width="2.6" />
+
+              <!-- Incoming Photon Arrows (hv) hitting junction -->
+              <line x1="-96" y1="42" x2="-34" y2="62" stroke="#34d399" stroke-width="2.2" marker-end="url(#arrowEmerald)" />
+              <line x1="-96" y1="68" x2="-36" y2="82" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+              <text x="-132" y="34" fill="#34d399" font-family="JetBrains Mono, monospace" font-weight="700" font-size="12">hν (Photon)</text>
+              <text x="-124" y="98" fill="#6ee7b7" font-family="JetBrains Mono, monospace" font-size="10.5">Geiger Mode</text>
+
+              <!-- Avalanche Spark Ring when avalanching -->
+              <circle id="avalancheSpark" cx="0" cy="64" r="24" fill="none" stroke="#fb7185" stroke-width="3" opacity="0" filter="url(#glowRose)" />
+
+              <text x="62" y="54" fill="#f8fafc" font-family="JetBrains Mono, monospace" font-weight="700" font-size="13">SPAD</text>
+              <text x="62" y="71" fill="#94a3b8" font-family="Inter, sans-serif" font-size="11">High-field p–n⁺</text>
+              <text x="62" y="86" fill="#fda4af" font-family="JetBrains Mono, monospace" font-size="10.5">V_br = 100 V</text>
+            </g>
+
+            <!-- Parallel Capacitances C_d (Junction) & C_p (Stray/Parasitic) from V_diode node to GND -->
+            <!-- Left parallel branch: C_d at x = 415 -->
+            <line x1="520" y1="365" x2="415" y2="365" stroke="#64748b" stroke-width="1.8" stroke-dasharray="4,3" />
+            <line x1="415" y1="365" x2="415" y2="452" stroke="#64748b" stroke-width="1.8" />
+            <!-- Capacitor plates C_d -->
+            <line x1="395" y1="452" x2="435" y2="452" stroke="#a78bfa" stroke-width="2.8" />
+            <line x1="395" y1="462" x2="435" y2="462" stroke="#a78bfa" stroke-width="2.8" />
+            <line x1="415" y1="462" x2="415" y2="585" stroke="#64748b" stroke-width="1.8" />
+            <text x="334" y="454" fill="#c4b5fd" font-family="JetBrains Mono, monospace" font-weight="700" font-size="12">C_d</text>
+            <text x="322" y="470" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="10">Junction</text>
+
+            <!-- Right parallel branch: C_p at x = 625 -->
+            <line x1="520" y1="365" x2="625" y2="365" stroke="#64748b" stroke-width="1.8" stroke-dasharray="4,3" />
+            <line x1="625" y1="365" x2="625" y2="452" stroke="#64748b" stroke-width="1.8" />
+            <!-- Capacitor plates C_p -->
+            <line x1="605" y1="452" x2="645" y2="452" stroke="#94a3b8" stroke-width="2.5" stroke-dasharray="3,2" />
+            <line x1="605" y1="462" x2="645" y2="462" stroke="#94a3b8" stroke-width="2.5" stroke-dasharray="3,2" />
+            <line x1="625" y1="462" x2="625" y2="585" stroke="#64748b" stroke-width="1.8" />
+            <text x="654" y="454" fill="#cbd5e1" font-family="JetBrains Mono, monospace" font-weight="700" font-size="12">C_p</text>
+            <text x="654" y="470" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="10">Stray Cap</text>
+
+            <!-- Anode to Ground wire (x = 520, y = 345 .. 585) -->
+            <line x1="520" y1="345" x2="520" y2="585" stroke="#e2e8f0" stroke-width="2.4" />
+            <!-- Avalanche Current Arrow I_apd(t) -->
+            <line id="iapdArrow" x1="500" y1="410" x2="500" y2="545" stroke="#fb7185" stroke-width="2.5" marker-end="url(#arrowRose)" />
+            <text id="svgIapdLabel" x="454" y="528" fill="#fda4af" font-family="JetBrains Mono, monospace" font-weight="700" font-size="11.5">I_apd(t)</text>
+
+            <!-- ==================== RIGHT BRANCH: SENSE / V_OUT & ACTIVE RESET (x = 790) ==================== -->
+            <line x1="790" y1="145" x2="790" y2="215" stroke="#94a3b8" stroke-width="2.4" />
+
+            <!-- Sense Resistor R_s (y = 215 .. 305) -->
+            <g transform="translate(790, 215)">
+              <polyline points="0,0 0,12 -11,18 11,29 -11,40 11,51 -11,62 11,73 0,79 0,90"
+                        fill="none" stroke="#34d399" stroke-width="2.4" stroke-linejoin="round" />
+              <text x="20" y="38" fill="#6ee7b7" font-family="JetBrains Mono, monospace" font-weight="700" font-size="12.5">R_s (50 Ω)</text>
+              <text x="20" y="55" fill="#94a3b8" font-family="Inter, sans-serif" font-size="10.5">Sense / Readout</text>
+            </g>
+
+            <!-- V_out Readout Tap Node at y = 305 -->
+            <circle cx="790" cy="305" r="5" fill="#34d399" filter="url(#glowCyan)" />
+            <line x1="790" y1="305" x2="915" y2="305" stroke="#34d399" stroke-width="2.4" marker-end="url(#arrowEmerald)" />
+            <rect x="832" y="274" width="154" height="24" rx="6" fill="#064e3b" stroke="#34d399" stroke-width="1.2" />
+            <text id="svgVoutNode" x="840" y="290" fill="#a7f3d0" font-family="JetBrains Mono, monospace" font-weight="700" font-size="11.5">V_out = 0.00 V</text>
+
+            <!-- Active Quenching & Reset Controller Block (AQC Mode, y = 335 .. 555) -->
+            <g id="aqcControllerBlock" transform="translate(722, 335)">
+              <rect x="0" y="0" width="276" height="216" rx="10" fill="rgba(15,23,42,0.95)" stroke="#38bdf8" stroke-width="1.6" />
+              <text x="14" y="22" fill="#7dd3fc" font-family="JetBrains Mono, monospace" font-weight="700" font-size="11.5">ACTIVE QUENCH &amp; RESET (AQC)</text>
+
+              <!-- Fast Comparator -->
+              <polygon points="24,42 74,64 24,86" fill="rgba(56,189,248,0.16)" stroke="#38bdf8" stroke-width="2" />
+              <text x="30" y="68" fill="#e0f2fe" font-family="JetBrains Mono, monospace" font-weight="700" font-size="11">CMP</text>
+              <text x="84" y="58" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="11">Senses dI/dt or ΔV</text>
+              <text x="84" y="74" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="10">Triggers in ~1–3 ns</text>
+
+              <!-- Logic / Hold-off Timer Box -->
+              <rect x="24" y="102" width="228" height="40" rx="6" fill="#082f49" stroke="#0284c7" stroke-width="1.2" />
+              <text id="aqcTimerText" x="34" y="119" fill="#bae6fd" font-family="JetBrains Mono, monospace" font-weight="600" font-size="11">Hold-Off Timer: T_hold = 18 ns</text>
+              <text id="aqcPhaseStatus" x="34" y="134" fill="#67e8f9" font-family="JetBrains Mono, monospace" font-size="10">State: ARMED (V_bias)</text>
+
+              <!-- Active Reset Switch SW_RESET -->
+              <text x="24" y="165" fill="#34d399" font-family="JetBrains Mono, monospace" font-weight="700" font-size="11">SW_RESET (Restore V_br + V_ex):</text>
+              <circle cx="42" cy="186" r="4" fill="#0f172a" stroke="#34d399" stroke-width="2" />
+              <circle cx="92" cy="186" r="4" fill="#0f172a" stroke="#34d399" stroke-width="2" />
+              <line id="srBlade" x1="42" y1="186" x2="86" y2="171" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" />
+              <text id="srStateText" x="106" y="190" fill="#6ee7b7" font-family="JetBrains Mono, monospace" font-weight="600" font-size="11">OPEN</text>
+            </g>
+
+            <!-- Wire from R_s bottom (y=305) down to GND (y=585) -->
+            <line x1="790" y1="305" x2="790" y2="585" stroke="#94a3b8" stroke-width="2.2" />
+
+            <!-- Animated Charge / Current Pulses Overlay Group -->
+            <g id="circuitPulsesLayer"></g>
+
+            <!-- Bottom Pedagogical Comparison Card inside Left SVG Panel (y = 630 .. 764) -->
+            <g transform="translate(26, 630)">
+              <rect x="0" y="0" width="978" height="134" rx="10" fill="rgba(15,23,42,0.88)" stroke="rgba(148,163,184,0.22)" stroke-width="1.3" />
+              <text x="18" y="24" fill="#f1f5f9" font-family="Inter, sans-serif" font-weight="700" font-size="13">
+                2. CIRCUIT OPERATING PHASES &amp; QUENCHING PHYSICS
+              </text>
+
+              <!-- 3 Phase Cards side-by-side -->
+              <rect x="18" y="36" width="304" height="84" rx="7" fill="#082f49" stroke="rgba(34,211,238,0.35)" stroke-width="1.1" />
+              <text x="30" y="55" fill="#67e8f9" font-family="JetBrains Mono, monospace" font-weight="700" font-size="11.5">① QUIESCENT (V_diode = V_br + V_ex)</text>
+              <text x="30" y="74" fill="#e2e8f0" font-family="Inter, sans-serif" font-size="11.5">Diode biased above breakdown; zero current</text>
+              <text x="30" y="91" fill="#e2e8f0" font-family="Inter, sans-serif" font-size="11.5">until a photon or dark carrier initiates a</text>
+              <text x="30" y="108" fill="#bae6fd" font-family="JetBrains Mono, monospace" font-size="10.5">self-sustaining e⁻/h⁺ avalanche cascade.</text>
+
+              <rect x="337" y="36" width="304" height="84" rx="7" fill="#4c0519" stroke="rgba(251,113,133,0.4)" stroke-width="1.1" />
+              <text x="349" y="55" fill="#fda4af" font-family="JetBrains Mono, monospace" font-weight="700" font-size="11.5">② AVALANCHE &amp; QUENCH (V_diode ↓)</text>
+              <text x="349" y="74" fill="#ffe4e6" font-family="Inter, sans-serif" font-size="11.5">Discharge drains C_d + C_p; voltage drop</text>
+              <text x="349" y="91" fill="#ffe4e6" font-family="Inter, sans-serif" font-size="11.5">across R_q (PQC) or SW_QUENCH (AQC)</text>
+              <text x="349" y="108" fill="#fecdd3" font-family="JetBrains Mono, monospace" font-size="10.5">pulls V_diode &lt; V_br to stop multiplication.</text>
+
+              <rect x="656" y="36" width="304" height="84" rx="7" fill="#064e3b" stroke="rgba(52,211,153,0.35)" stroke-width="1.1" />
+              <text x="668" y="55" fill="#6ee7b7" font-family="JetBrains Mono, monospace" font-weight="700" font-size="11.5">③ HOLD-OFF &amp; RESET (V_diode ↑)</text>
+              <text x="668" y="74" fill="#ecfdf5" font-family="Inter, sans-serif" font-size="11.5">PQC recharges slowly via R_q(C_d + C_p),</text>
+              <text x="668" y="91" fill="#ecfdf5" font-family="Inter, sans-serif" font-size="11.5">risking slow/ambiguous edges &amp; trap release.</text>
+              <text x="668" y="108" fill="#a7f3d0" font-family="JetBrains Mono, monospace" font-size="10.5">AQC holds below V_br, then fast-resets.</text>
+            </g>
+          </svg>
+        </section>
+
+        <!-- RIGHT PANEL: SYNCHRONIZED 3-TRACE OSCILLOSCOPE & PQC VS AQC SUMMARY (570 x 780) -->
+        <section class="w-[35.625%] h-full bg-[#0b1120] p-4 flex flex-col justify-between gap-3">
+          <!-- Oscilloscope Card -->
+          <div class="w-full h-[73%] rounded-xl bg-slate-900/90 border border-slate-800 p-3.5 flex flex-col">
+            <div class="flex items-center justify-between mb-1.5">
+              <div>
+                <h2 class="text-slate-100 font-bold text-[13.5px] tracking-tight">
+                  3. SYNCHRONIZED CIRCUIT OSCILLOSCOPE
+                </h2>
+                <p class="text-slate-400 text-[11px]">
+                  Real-time V_diode(t) vs. V_br, Avalanche Current I_apd(t), and Output V_out(t)
+                </p>
+              </div>
+              <span id="scopeModeTag" class="mono text-[10.5px] font-semibold px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-500/40">
+                PQC TRACE
+              </span>
+            </div>
+
+            <!-- Legend Row -->
+            <div class="flex flex-wrap items-center gap-3 text-[10.5px] mono mb-1.5">
+              <span class="flex items-center gap-1.5 text-cyan-300">
+                <span class="w-3 h-0.5 bg-cyan-400 inline-block"></span>V_diode(t)
+              </span>
+              <span class="flex items-center gap-1.5 text-rose-400">
+                <span class="w-3 h-0.5 border-t border-dashed border-rose-400 inline-block"></span>V_br (100V)
+              </span>
+              <span class="flex items-center gap-1.5 text-amber-300">
+                <span class="w-3 h-0.5 bg-amber-400 inline-block"></span>I_apd(t)
+              </span>
+              <span class="flex items-center gap-1.5 text-emerald-300">
+                <span class="w-3 h-0.5 bg-emerald-400 inline-block"></span>V_out(t)
+              </span>
+            </div>
+
+            <!-- Canvas Scope Area -->
+            <div class="relative flex-1 w-full rounded-lg bg-[#060b16] border border-slate-800/90 overflow-hidden">
+              <canvas id="scopeCanvas" width="510" height="445" class="w-full h-full block"></canvas>
+            </div>
+          </div>
+
+          <!-- PQC vs AQC Trade-Off Comparison Card -->
+          <div class="w-full h-[25.5%] rounded-xl bg-slate-900/90 border border-slate-800 p-3.5 flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <h3 class="text-slate-100 font-bold text-[12.5px]">
+                4. PASSIVE (PQC) vs. ACTIVE (AQC) TRADE-OFFS
+              </h3>
+              <span id="deadTimeBadge" class="mono text-[10.5px] text-amber-300 font-semibold">
+                Dead Time ≈ 54 ns
+              </span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 text-[11px] leading-snug">
+              <div id="pqcSummaryBox" class="rounded-lg p-2 bg-cyan-950/35 border border-cyan-500/40">
+                <div class="font-semibold text-cyan-300 mono text-[10.5px] mb-0.5">Passive Quenching (R_q)</div>
+                <div class="text-slate-300">Simple &amp; compact; slow exponential recharge limits max count rate and can cause double-triggering.</div>
+              </div>
+              <div id="aqcSummaryBox" class="rounded-lg p-2 bg-slate-950/70 border border-slate-800">
+                <div class="font-semibold text-rose-300 mono text-[10.5px] mb-0.5">Active Quenching (AQC)</div>
+                <div class="text-slate-300">Fast comparator + switches enforce clean dead time &amp; rapid reset for high-rate TCSPC / QKD.</div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Bottom Lecture Control Bar (64px / 900px = 7.11%) -->
+      <footer class="w-full h-[7.11%] px-5 bg-slate-950/95 border-t border-slate-800/90 flex items-center justify-between shrink-0 z-10">
+        <!-- Quenching Topology Toggle -->
+        <div class="flex items-center gap-2">
+          <span class="text-slate-400 text-[clamp(9.5px,0.75vw,12px)] font-medium">Circuit:</span>
+          <div class="inline-flex rounded-lg bg-slate-900 p-0.5 border border-slate-800">
+            <button id="btnPqc" class="ctrl-btn px-2.5 py-1 rounded-md text-[clamp(10px,0.75vw,12px)] font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-400/50">
+              Passive (PQC)
+            </button>
+            <button id="btnAqc" class="ctrl-btn px-2.5 py-1 rounded-md text-[clamp(10px,0.75vw,12px)] font-semibold text-slate-400 hover:text-slate-200 border border-transparent">
+              Active (AQC)
+            </button>
+          </div>
+        </div>
+
+        <!-- Sliders: V_ex and R_q / T_hold -->
+        <div class="flex items-center gap-4">
+          <label class="flex items-center gap-1.5 text-[clamp(9.5px,0.72vw,11.5px)] mono text-slate-300">
+            <span>V_ex:</span>
+            <input id="sliderVex" type="range" min="5" max="30" step="1" value="15" class="w-20" />
+            <span id="valVex" class="text-cyan-300 font-semibold w-9">15V</span>
+          </label>
+
+          <label id="controlRqWrap" class="flex items-center gap-1.5 text-[clamp(9.5px,0.72vw,11.5px)] mono text-slate-300">
+            <span>R_q:</span>
+            <input id="sliderRq" type="range" min="50" max="250" step="25" value="100" class="w-20" />
+            <span id="valRq" class="text-amber-300 font-semibold w-12">100kΩ</span>
+          </label>
+
+          <label id="controlTholdWrap" class="hidden items-center gap-1.5 text-[clamp(9.5px,0.72vw,11.5px)] mono text-slate-300">
+            <span>T_hold:</span>
+            <input id="sliderThold" type="range" min="15" max="60" step="5" value="25" class="w-20" />
+            <span id="valThold" class="text-rose-300 font-semibold w-10">25ns</span>
+          </label>
+        </div>
+
+        <!-- Trigger & Presentation Controls -->
+        <div class="flex items-center gap-2">
+          <button id="btnTrigger" class="ctrl-btn px-3 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/50 text-[clamp(10px,0.76vw,12.5px)] font-bold flex items-center gap-1">
+            <span>&#9889;</span> Trigger Photon
+          </button>
+          <button id="btnDarkAfter" class="ctrl-btn px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-800 text-slate-300 border border-slate-700 text-[clamp(9.5px,0.72vw,11.5px)] font-medium">
+            Dark/Afterpulse: OFF
+          </button>
+          <button id="btnPause" class="ctrl-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 text-[clamp(10px,0.76vw,12px)] font-semibold">
+            Pause
+          </button>
+          <button id="btnStep" class="ctrl-btn px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-cyan-300 border border-slate-700 mono text-[clamp(9.5px,0.72vw,11.5px)] font-semibold">
+            +dt
+          </button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * GEIGER-MODE APD (SPAD) PASSIVE & ACTIVE QUENCHING CIRCUIT SIMULATOR
+     * =========================================================================
+     */
+
+    const scopeCanvas = document.getElementById('scopeCanvas');
+    const sctx = scopeCanvas.getContext('2d');
+    const SW = scopeCanvas.width;
+    const SH = scopeCanvas.height;
+
+    // DOM Elements
+    const btnPqc = document.getElementById('btnPqc');
+    const btnAqc = document.getElementById('btnAqc');
+    const sliderVex = document.getElementById('sliderVex');
+    const sliderRq = document.getElementById('sliderRq');
+    const sliderThold = document.getElementById('sliderThold');
+    const valVex = document.getElementById('valVex');
+    const valRq = document.getElementById('valRq');
+    const valThold = document.getElementById('valThold');
+    const controlRqWrap = document.getElementById('controlRqWrap');
+    const controlTholdWrap = document.getElementById('controlTholdWrap');
+    const btnTrigger = document.getElementById('btnTrigger');
+    const btnDarkAfter = document.getElementById('btnDarkAfter');
+    const btnPause = document.getElementById('btnPause');
+    const btnStep = document.getElementById('btnStep');
+
+    const phasePill = document.getElementById('phasePill');
+    const phaseDot = document.getElementById('phaseDot');
+    const phaseLabel = document.getElementById('phaseLabel');
+    const topoBadge = document.getElementById('topoBadge');
+    const scopeModeTag = document.getElementById('scopeModeTag');
+    const deadTimeBadge = document.getElementById('deadTimeBadge');
+    const pqcSummaryBox = document.getElementById('pqcSummaryBox');
+    const aqcSummaryBox = document.getElementById('aqcSummaryBox');
+
+    // SVG Dynamic Elements
+    const svgSubtitle = document.getElementById('svgSubtitle');
+    const telemetryVdiode = document.getElementById('telemetryVdiode');
+    const telemetryIapd = document.getElementById('telemetryIapd');
+    const telemetryVout = document.getElementById('telemetryVout');
+    const telemetryTau = document.getElementById('telemetryTau');
+    const svgVbiasVal = document.getElementById('svgVbiasVal');
+    const svgRqVal = document.getElementById('svgRqVal');
+    const svgRqRole = document.getElementById('svgRqRole');
+    const svgNodeVdiode = document.getElementById('svgNodeVdiode');
+    const svgVoutNode = document.getElementById('svgVoutNode');
+    const aqcQuenchSwitch = document.getElementById('aqcQuenchSwitch');
+    const sqToGnd = document.getElementById('sqToGnd');
+    const sqBlade = document.getElementById('sqBlade');
+    const sqStateText = document.getElementById('sqStateText');
+    const aqcControllerBlock = document.getElementById('aqcControllerBlock');
+    const aqcTimerText = document.getElementById('aqcTimerText');
+    const aqcPhaseStatus = document.getElementById('aqcPhaseStatus');
+    const srBlade = document.getElementById('srBlade');
+    const srStateText = document.getElementById('srStateText');
+    const avalancheSpark = document.getElementById('avalancheSpark');
+    const circuitPulsesLayer = document.getElementById('circuitPulsesLayer');
+
+    // Simulation State
+    const sim = {
+      topology: 'pqc',       // 'pqc' | 'aqc'
+      V_br: 100,             // Breakdown voltage (V)
+      V_ex: 15,              // Excess bias above breakdown (V)
+      R_q_kOhm: 100,         // Passive ballast resistor (kOhm)
+      T_hold_ns: 25,         // Active hold-off / dead time (ns)
+      darkAfterEnabled: false,
+      paused: false,
+      time: 0,
+
+      // Instantaneous circuit state
+      // Phase: 'QUIESCENT' | 'AVALANCHE_QUENCH' | 'HOLDOFF_RESET'
+      phase: 'QUIESCENT',
+      phaseTimer: 0,
+      V_diode: 115,          // Voltage across SPAD (V)
+      I_apd_mA: 0,           // Avalanche current (mA)
+      V_out_V: 0,            // Readout pulse voltage (V)
+      quenchSwitchClosed: false,
+      resetSwitchClosed: false,
+      trappedCarrierAfterpulsePending: false,
+      autoTriggerTimer: 1.35,
+
+      // Oscilloscope history buffers (260 samples)
+      histVdiode: new Array(260).fill(115),
+      histIapd: new Array(260).fill(0),
+      histVout: new Array(260).fill(0),
+      histPhase: new Array(260).fill('QUIESCENT')
+    };
+
+    function getVbias() {
+      return sim.V_br + sim.V_ex;
+    }
+
+    function getRechargeTimeNs() {
+      // Normalized pedagogical time constant for visual clarity on oscilloscope
+      if (sim.topology === 'pqc') {
+        return Math.round(0.32 * sim.R_q_kOhm + 14);
+      }
+      return sim.T_hold_ns + 12;
+    }
+
+    function triggerAvalanche(source = 'PHOTON') {
+      // Only triggers if diode is biased above V_br
+      if (sim.V_diode > sim.V_br + 1.5 && sim.phase === 'QUIESCENT') {
+        sim.phase = 'AVALANCHE_QUENCH';
+        sim.phaseTimer = 0;
+        sim.I_apd_mA = 0.45 * sim.V_ex;
+        sim.V_out_V = sim.topology === 'aqc' ? 3.3 : Math.min(2.8, 0.14 * sim.V_ex);
+
+        // If dark/afterpulse mode is on, an avalanche has a chance to trap a carrier for later afterpulse
+        if (sim.darkAfterEnabled && Math.random() < 0.45) {
+          sim.trappedCarrierAfterpulsePending = true;
+        }
+      }
+    }
+
+    function updatePhysics(dt) {
+      sim.time += dt;
+      const V_bias = getVbias();
+
+      // Optional stochastic dark counts & afterpulsing when enabled
+      if (sim.darkAfterEnabled && sim.phase === 'QUIESCENT') {
+        if (sim.trappedCarrierAfterpulsePending && sim.phaseTimer > 0.35) {
+          sim.trappedCarrierAfterpulsePending = false;
+          triggerAvalanche('AFTERPULSE');
+        } else {
+          sim.autoTriggerTimer -= dt;
+          if (sim.autoTriggerTimer <= 0) {
+            sim.autoTriggerTimer = 1.6 + Math.random() * 1.4;
+            triggerAvalanche('DARK');
+          }
+        }
+      }
+
+      if (sim.topology === 'pqc') {
+        sim.quenchSwitchClosed = false;
+        sim.resetSwitchClosed = false;
+
+        // Ballast factor scales quench speed and recharge time
+        const rqFactor = sim.R_q_kOhm / 100; // 0.5 .. 2.5
+
+        if (sim.phase === 'QUIESCENT') {
+          sim.phaseTimer += dt;
+          sim.V_diode += (V_bias - sim.V_diode) * Math.min(1, dt * 14);
+          sim.I_apd_mA *= Math.pow(0.05, dt * 8);
+          sim.V_out_V *= Math.pow(0.04, dt * 10);
+        } else if (sim.phase === 'AVALANCHE_QUENCH') {
+          sim.phaseTimer += dt;
+          // Avalanche current discharges junction voltage toward breakdown / quench point
+          const quenchFloor = sim.V_br - 6 * rqFactor;
+          sim.V_diode += (quenchFloor - sim.V_diode) * Math.min(1, dt * (11 / Math.sqrt(rqFactor)));
+          const peakI = (sim.V_ex / Math.max(0.5, rqFactor)) * 0.55;
+          sim.I_apd_mA = peakI * Math.exp(-sim.phaseTimer * 6.5);
+          sim.V_out_V = Math.min(3.0, sim.I_apd_mA * 0.24);
+
+          if (sim.phaseTimer >= 0.28) {
+            sim.phase = 'HOLDOFF_RESET';
+            sim.phaseTimer = 0;
+          }
+        } else if (sim.phase === 'HOLDOFF_RESET') {
+          sim.phaseTimer += dt;
+          // Passive exponential RC recharge through large R_q
+          const rcRate = 2.2 / rqFactor;
+          sim.V_diode += (V_bias - sim.V_diode) * Math.min(1, dt * rcRate);
+          sim.I_apd_mA *= Math.pow(0.05, dt * 12);
+          sim.V_out_V *= Math.pow(0.05, dt * 8);
+
+          if (Math.abs(V_bias - sim.V_diode) < 0.8 || sim.phaseTimer >= 1.15 * rqFactor) {
+            sim.V_diode = V_bias;
+            sim.phase = 'QUIESCENT';
+            sim.phaseTimer = 0;
+          }
+        }
+      } else {
+        // ACTIVE QUENCHING & RESET (AQC)
+        const holdDuration = 0.22 + (sim.T_hold_ns - 15) * 0.015; // ~0.22s .. 0.89s visual hold-off
+
+        if (sim.phase === 'QUIESCENT') {
+          sim.phaseTimer += dt;
+          sim.quenchSwitchClosed = false;
+          sim.resetSwitchClosed = false;
+          sim.V_diode += (V_bias - sim.V_diode) * Math.min(1, dt * 18);
+          sim.I_apd_mA *= Math.pow(0.04, dt * 12);
+          sim.V_out_V *= Math.pow(0.04, dt * 14);
+        } else if (sim.phase === 'AVALANCHE_QUENCH') {
+          sim.phaseTimer += dt;
+          // Comparator detects avalanche & closes quench switch rapidly to pull V_diode below V_br
+          sim.quenchSwitchClosed = true;
+          sim.resetSwitchClosed = false;
+          sim.V_diode += ((sim.V_br - 14) - sim.V_diode) * Math.min(1, dt * 22);
+          sim.I_apd_mA = (sim.V_ex * 0.65) * Math.exp(-sim.phaseTimer * 14);
+          // Crisp digital output pulse from AQC logic
+          sim.V_out_V = sim.phaseTimer < 0.24 ? 3.3 : 0.0;
+
+          if (sim.phaseTimer >= 0.16) {
+            sim.phase = 'HOLDOFF_RESET';
+            sim.phaseTimer = 0;
+          }
+        } else if (sim.phase === 'HOLDOFF_RESET') {
+          sim.phaseTimer += dt;
+          sim.V_out_V = 0.0;
+
+          if (sim.phaseTimer < holdDuration) {
+            // Held safely below breakdown during dead/hold-off time
+            sim.quenchSwitchClosed = true;
+            sim.resetSwitchClosed = false;
+            sim.V_diode += ((sim.V_br - 14) - sim.V_diode) * Math.min(1, dt * 16);
+            sim.I_apd_mA *= Math.pow(0.02, dt * 15);
+          } else {
+            // Active Reset switch closes to snap V_diode back to V_br + V_ex
+            sim.quenchSwitchClosed = false;
+            sim.resetSwitchClosed = true;
+            sim.V_diode += (V_bias - sim.V_diode) * Math.min(1, dt * 24);
+            sim.I_apd_mA = 0;
+
+            if (Math.abs(V_bias - sim.V_diode) < 0.6) {
+              sim.V_diode = V_bias;
+              sim.resetSwitchClosed = false;
+              sim.phase = 'QUIESCENT';
+              sim.phaseTimer = 0;
+            }
+          }
+        }
+      }
+
+      // Append sample to oscilloscope buffers
+      sim.histVdiode.push(sim.V_diode);
+      sim.histVdiode.shift();
+      sim.histIapd.push(sim.I_apd_mA);
+      sim.histIapd.shift();
+      sim.histVout.push(sim.V_out_V);
+      sim.histVout.shift();
+      sim.histPhase.push(sim.phase);
+      sim.histPhase.shift();
+    }
+
+    function syncSvgAndBadges() {
+      const V_bias = getVbias();
+      const tauNs = getRechargeTimeNs();
+      const isPqc = sim.topology === 'pqc';
+
+      // Top & Circuit Labels
+      topoBadge.textContent = isPqc ? 'PASSIVE QUENCHING (PQC)' : 'ACTIVE QUENCHING & RESET (AQC)';
+      topoBadge.className = isPqc
+        ? 'mono font-semibold text-[clamp(9.5px,0.78vw,12.5px)] px-3 py-1 rounded-md bg-cyan-950/80 border border-cyan-500/50 text-cyan-300'
+        : 'mono font-semibold text-[clamp(9.5px,0.78vw,12.5px)] px-3 py-1 rounded-md bg-rose-950/80 border border-rose-500/50 text-rose-300';
+
+      scopeModeTag.textContent = isPqc ? 'PQC TRACE' : 'AQC TRACE';
+      scopeModeTag.className = isPqc
+        ? 'mono text-[10.5px] font-semibold px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-500/40'
+        : 'mono text-[10.5px] font-semibold px-2 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-500/40';
+
+      deadTimeBadge.textContent = `Dead Time ≈ ${tauNs} ns`;
+
+      pqcSummaryBox.className = isPqc
+        ? 'rounded-lg p-2 bg-cyan-950/45 border border-cyan-400/60'
+        : 'rounded-lg p-2 bg-slate-950/60 border border-slate-800/80 opacity-75';
+      aqcSummaryBox.className = !isPqc
+        ? 'rounded-lg p-2 bg-rose-950/40 border border-rose-400/60'
+        : 'rounded-lg p-2 bg-slate-950/60 border border-slate-800/80 opacity-75';
+
+      svgSubtitle.textContent = isPqc
+        ? 'Passive Quenching: large ballast resistor R_q limits discharge current; V_diode drops below V_br and slowly recharges via RC time constant.'
+        : 'Active Quenching & Reset: comparator detects avalanche, closes quench switch to hold V_diode < V_br, then closes reset switch to restore V_br + V_ex.';
+
+      svgVbiasVal.textContent = `= V_br + ${sim.V_ex}V`;
+      svgRqVal.textContent = `${sim.R_q_kOhm} kΩ`;
+      svgRqRole.textContent = isPqc ? 'Ballast / Quench' : 'Current Limit';
+
+      const aboveBr = sim.V_diode > sim.V_br;
+      svgNodeVdiode.textContent = `V_diode = ${sim.V_diode.toFixed(1)} V ${aboveBr ? '(>V_br)' : '(<V_br)'}`;
+      telemetryVdiode.textContent = `V_diode = ${sim.V_diode.toFixed(1)} V (${aboveBr ? 'ARMED > V_br' : 'QUENCHED < V_br'})`;
+      telemetryVdiode.setAttribute('fill', aboveBr ? '#22d3ee' : '#fbbf24');
+
+      telemetryIapd.textContent = `I_apd = ${sim.I_apd_mA.toFixed(2)} mA`;
+      telemetryVout.textContent = `V_out = ${sim.V_out_V.toFixed(2)} V`;
+      svgVoutNode.textContent = `V_out = ${sim.V_out_V.toFixed(2)} V`;
+      telemetryTau.textContent = isPqc ? `τ_RC ≈ ${tauNs} ns` : `T_hold = ${sim.T_hold_ns} ns`;
+
+      // Phase Pill
+      if (sim.phase === 'QUIESCENT') {
+        phaseDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        phaseLabel.textContent = 'PHASE 1: QUIESCENT (ARMED)';
+        phasePill.className = 'mono text-[clamp(9px,0.74vw,11.5px)] px-2.5 py-1 rounded-md bg-slate-900 border border-emerald-500/40 text-emerald-300 flex items-center gap-1.5';
+      } else if (sim.phase === 'AVALANCHE_QUENCH') {
+        phaseDot.className = 'w-2 h-2 rounded-full bg-rose-500';
+        phaseLabel.textContent = 'PHASE 2: AVALANCHE & QUENCH';
+        phasePill.className = 'mono text-[clamp(9px,0.74vw,11.5px)] px-2.5 py-1 rounded-md bg-rose-950/70 border border-rose-500/50 text-rose-200 flex items-center gap-1.5';
+      } else {
+        phaseDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        phaseLabel.textContent = isPqc ? 'PHASE 3: RC RECHARGE' : 'PHASE 3: HOLD-OFF & RESET';
+        phasePill.className = 'mono text-[clamp(9px,0.74vw,11.5px)] px-2.5 py-1 rounded-md bg-amber-950/60 border border-amber-500/50 text-amber-200 flex items-center gap-1.5';
+      }
+
+      // Show/Hide AQC Switches & Controller vs PQC
+      aqcQuenchSwitch.setAttribute('opacity', isPqc ? '0.28' : '1');
+      sqToGnd.setAttribute('opacity', isPqc ? '0.28' : '1');
+      aqcControllerBlock.setAttribute('opacity', isPqc ? '0.32' : '1');
+
+      // Quench switch blade angle
+      if (sim.quenchSwitchClosed) {
+        sqBlade.setAttribute('x1', '0');
+        sqBlade.setAttribute('y1', '34');
+        sqBlade.setAttribute('x2', '0');
+        sqBlade.setAttribute('y2', '72');
+        sqStateText.textContent = 'CLOSED (QUENCH)';
+        sqStateText.setAttribute('fill', '#fb7185');
+      } else {
+        sqBlade.setAttribute('x1', '0');
+        sqBlade.setAttribute('y1', '34');
+        sqBlade.setAttribute('x2', '22');
+        sqBlade.setAttribute('y2', '66');
+        sqStateText.textContent = 'OPEN';
+        sqStateText.setAttribute('fill', '#fda4af');
+      }
+
+      // Reset switch blade angle
+      if (sim.resetSwitchClosed) {
+        srBlade.setAttribute('x1', '42');
+        srBlade.setAttribute('y1', '186');
+        srBlade.setAttribute('x2', '92');
+        srBlade.setAttribute('y2', '186');
+        srStateText.textContent = 'CLOSED (RESET)';
+        srStateText.setAttribute('fill', '#34d399');
+      } else {
+        srBlade.setAttribute('x1', '42');
+        srBlade.setAttribute('y1', '186');
+        srBlade.setAttribute('x2', '86');
+        srBlade.setAttribute('y2', '171');
+        srStateText.textContent = 'OPEN';
+        srStateText.setAttribute('fill', '#6ee7b7');
+      }
+
+      aqcTimerText.textContent = `Hold-Off Timer: T_hold = ${sim.T_hold_ns} ns`;
+      if (sim.phase === 'AVALANCHE_QUENCH') {
+        aqcPhaseStatus.textContent = 'State: COMP TRIPPED → QUENCHING';
+      } else if (sim.phase === 'HOLDOFF_RESET') {
+        aqcPhaseStatus.textContent = sim.resetSwitchClosed ? 'State: FAST RESET → V_br + V_ex' : 'State: DEAD TIME HOLD-OFF (< V_br)';
+      } else {
+        aqcPhaseStatus.textContent = 'State: ARMED (V_diode = V_br + V_ex)';
+      }
+
+      // Avalanche Spark on Diode
+      const sparkOpacity = sim.phase === 'AVALANCHE_QUENCH' ? Math.max(0.2, 1 - sim.phaseTimer * 3) : 0;
+      avalancheSpark.setAttribute('opacity', sparkOpacity.toFixed(2));
+      const sparkR = 20 + ((sim.time * 40) % 14);
+      avalancheSpark.setAttribute('r', sparkR.toFixed(1));
+
+      // Animated Current Dots along active path
+      let pulsesHtml = '';
+      if (sim.I_apd_mA > 0.25) {
+        const offset = (sim.time * 160) % 48;
+        for (let y = 360 + offset; y < 575; y += 48) {
+          pulsesHtml += `<circle cx="520" cy="${y.toFixed(1)}" r="4" fill="#fb7185" />`;
+        }
+      } else if (sim.phase === 'HOLDOFF_RESET') {
+        const offset = (sim.time * 110) % 44;
+        for (let y = 165 + offset; y < 385; y += 44) {
+          pulsesHtml += `<circle cx="250" cy="${y.toFixed(1)}" r="3.5" fill="#fbbf24" />`;
+        }
+      }
+      circuitPulsesLayer.innerHTML = pulsesHtml;
+    }
+
+    function drawOscilloscope() {
+      sctx.clearRect(0, 0, SW, SH);
+
+      const padL = 46;
+      const padR = 14;
+      const plotW = SW - padL - padR;
+
+      // Three stacked waveform tracks:
+      // Track 1 (top 44%): V_diode(t) & V_br threshold
+      // Track 2 (mid 28%): Avalanche Current I_apd(t)
+      // Track 3 (bot 28%): Output Pulse V_out(t)
+      const h1 = Math.floor(SH * 0.43);
+      const h2 = Math.floor(SH * 0.27);
+      const h3 = SH - h1 - h2 - 18;
+
+      const y1Top = 10;
+      const y2Top = y1Top + h1 + 6;
+      const y3Top = y2Top + h2 + 6;
+
+      const tracks = [
+        { top: y1Top, h: h1, label: 'V_diode (V)', color: '#22d3ee' },
+        { top: y2Top, h: h2, label: 'I_apd', color: '#fbbf24' },
+        { top: y3Top, h: h3, label: 'V_out', color: '#34d399' }
+      ];
+
+      // Draw Track Backgrounds & Grid
+      tracks.forEach(tr => {
+        sctx.fillStyle = '#070e1c';
+        sctx.fillRect(padL, tr.top, plotW, tr.h);
+        sctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+        sctx.lineWidth = 1;
+        sctx.strokeRect(padL, tr.top, plotW, tr.h);
+
+        // Mid horizontal grid line
+        sctx.beginPath();
+        sctx.moveTo(padL, tr.top + tr.h * 0.5);
+        sctx.lineTo(padL + plotW, tr.top + tr.h * 0.5);
+        sctx.stroke();
+
+        sctx.fillStyle = tr.color;
+        sctx.font = '600 10.5px "JetBrains Mono", monospace';
+        sctx.fillText(tr.label, 6, tr.top + 14);
+      });
+
+      const n = sim.histVdiode.length;
+
+      // 1. V_diode(t) trace (scale 75V .. 135V)
+      const vMin = 75;
+      const vMax = 135;
+      const mapV = v => y1Top + h1 - 6 - ((Math.max(vMin, Math.min(vMax, v)) - vMin) / (vMax - vMin)) * (h1 - 12);
+
+      // Breakdown Voltage Line V_br = 100V
+      const yVbr = mapV(sim.V_br);
+      sctx.save();
+      sctx.strokeStyle = 'rgba(251, 113, 133, 0.7)';
+      sctx.setLineDash([5, 4]);
+      sctx.lineWidth = 1.4;
+      sctx.beginPath();
+      sctx.moveTo(padL, yVbr);
+      sctx.lineTo(padL + plotW, yVbr);
+      sctx.stroke();
+      sctx.restore();
+
+      sctx.fillStyle = '#fda4af';
+      sctx.font = '600 9.5px "JetBrains Mono", monospace';
+      sctx.fillText('V_br=100V', padL + 6, yVbr - 4);
+
+      sctx.strokeStyle = '#22d3ee';
+      sctx.lineWidth = 2.2;
+      sctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const x = padL + (i / (n - 1)) * plotW;
+        const y = mapV(sim.histVdiode[i]);
+        if (i === 0) sctx.moveTo(x, y);
+        else sctx.lineTo(x, y);
+      }
+      sctx.stroke();
+
+      // 2. Avalanche Current I_apd(t) trace (scale 0 .. 18 mA)
+      sctx.strokeStyle = '#fbbf24';
+      sctx.lineWidth = 2;
+      sctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const x = padL + (i / (n - 1)) * plotW;
+        const normI = Math.min(1, sim.histIapd[i] / 18);
+        const y = y2Top + h2 - 5 - normI * (h2 - 12);
+        if (i === 0) sctx.moveTo(x, y);
+        else sctx.lineTo(x, y);
+      }
+      sctx.stroke();
+
+      // 3. Readout Output V_out(t) trace (scale 0 .. 3.6 V)
+      sctx.strokeStyle = '#34d399';
+      sctx.lineWidth = 2.2;
+      sctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const x = padL + (i / (n - 1)) * plotW;
+        const normOut = Math.min(1, sim.histVout[i] / 3.6);
+        const y = y3Top + h3 - 5 - normOut * (h3 - 12);
+        if (i === 0) sctx.moveTo(x, y);
+        else sctx.lineTo(x, y);
+      }
+      sctx.stroke();
+
+      // Time axis label at bottom right
+      sctx.fillStyle = '#94a3b8';
+      sctx.font = '10px "JetBrains Mono", monospace';
+      sctx.fillText('← earlier   Time t   now →', padL + plotW - 156, SH - 2);
+    }
+
+    function renderAll() {
+      syncSvgAndBadges();
+      drawOscilloscope();
+    }
+
+    // Event Listeners
+    function setTopology(mode) {
+      sim.topology = mode;
+      sim.phase = 'QUIESCENT';
+      sim.phaseTimer = 0;
+      sim.V_diode = getVbias();
+      sim.I_apd_mA = 0;
+      sim.V_out_V = 0;
+      sim.histVdiode.fill(sim.V_diode);
+      sim.histIapd.fill(0);
+      sim.histVout.fill(0);
+
+      if (mode === 'pqc') {
+        btnPqc.className = 'ctrl-btn px-2.5 py-1 rounded-md text-[clamp(10px,0.75vw,12px)] font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-400/50';
+        btnAqc.className = 'ctrl-btn px-2.5 py-1 rounded-md text-[clamp(10px,0.75vw,12px)] font-semibold text-slate-400 hover:text-slate-200 border border-transparent';
+        controlRqWrap.classList.remove('hidden');
+        controlRqWrap.classList.add('flex');
+        controlTholdWrap.classList.add('hidden');
+        controlTholdWrap.classList.remove('flex');
+      } else {
+        btnAqc.className = 'ctrl-btn px-2.5 py-1 rounded-md text-[clamp(10px,0.75vw,12px)] font-semibold bg-rose-500/20 text-rose-300 border border-rose-400/50';
+        btnPqc.className = 'ctrl-btn px-2.5 py-1 rounded-md text-[clamp(10px,0.75vw,12px)] font-semibold text-slate-400 hover:text-slate-200 border border-transparent';
+        controlTholdWrap.classList.remove('hidden');
+        controlTholdWrap.classList.add('flex');
+        controlRqWrap.classList.add('hidden');
+        controlRqWrap.classList.remove('flex');
+      }
+
+      renderAll();
+      // Immediately fire a demonstration pulse so students see the active topology behavior
+      triggerAvalanche('DEMO');
+    }
+
+    btnPqc.addEventListener('click', () => setTopology('pqc'));
+    btnAqc.addEventListener('click', () => setTopology('aqc'));
+
+    sliderVex.addEventListener('input', () => {
+      sim.V_ex = Number(sliderVex.value);
+      valVex.textContent = `${sim.V_ex}V`;
+      if (sim.phase === 'QUIESCENT') {
+        sim.V_diode = getVbias();
+      }
+      renderAll();
+    });
+
+    sliderRq.addEventListener('input', () => {
+      sim.R_q_kOhm = Number(sliderRq.value);
+      valRq.textContent = `${sim.R_q_kOhm}kΩ`;
+      renderAll();
+    });
+
+    sliderThold.addEventListener('input', () => {
+      sim.T_hold_ns = Number(sliderThold.value);
+      valThold.textContent = `${sim.T_hold_ns}ns`;
+      renderAll();
+    });
+
+    btnTrigger.addEventListener('click', () => {
+      triggerAvalanche('BUTTON');
+      renderAll();
+    });
+
+    btnDarkAfter.addEventListener('click', () => {
+      sim.darkAfterEnabled = !sim.darkAfterEnabled;
+      btnDarkAfter.textContent = sim.darkAfterEnabled ? 'Dark/Afterpulse: ON' : 'Dark/Afterpulse: OFF';
+      btnDarkAfter.className = sim.darkAfterEnabled
+        ? 'ctrl-btn px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-200 border border-amber-400/50 text-[clamp(9.5px,0.72vw,11.5px)] font-medium'
+        : 'ctrl-btn px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-800 text-slate-300 border border-slate-700 text-[clamp(9.5px,0.72vw,11.5px)] font-medium';
+      if (sim.darkAfterEnabled && sim.phase === 'QUIESCENT') {
+        sim.autoTriggerTimer = 0.25;
+      }
+    });
+
+    btnPause.addEventListener('click', () => {
+      sim.paused = !sim.paused;
+      btnPause.textContent = sim.paused ? 'Resume' : 'Pause';
+    });
+
+    btnStep.addEventListener('click', () => {
+      if (!sim.paused) {
+        sim.paused = true;
+        btnPause.textContent = 'Resume';
+      }
+      updatePhysics(0.035);
+      renderAll();
+    });
+
+    let lastTime = null;
+    function loop(ts) {
+      if (!lastTime) lastTime = ts;
+      const dt = Math.min((ts - lastTime) / 1000, 0.05);
+      lastTime = ts;
+
+      if (!sim.paused) {
+        updatePhysics(dt);
+      }
+      renderAll();
+      requestAnimationFrame(loop);
+    }
+
+    window.onload = function () {
+      renderAll();
+      // Trigger an initial illustrative pulse shortly after load
+      setTimeout(() => {
+        if (!sim.paused) triggerAvalanche('INIT');
+      }, 450);
+      requestAnimationFrame(loop);
+    };
+  </script>
+</body>
+</html>

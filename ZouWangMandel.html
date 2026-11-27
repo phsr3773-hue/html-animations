@@ -1,0 +1,1335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zou, Wang & Mandel (1991) — Violation of Classical Probability in SPDC</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    /* Strict 16:9 presentation stage locked to 1600x900 logical space */
+    #stage-wrapper {
+      width: 100vw;
+      height: 56.25vw;
+      max-height: 100vh;
+      max-width: 177.7778vh;
+      position: relative;
+      background: #f8fafc;
+      box-shadow: 0 25px 60px -12px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .btn-pill {
+      transition: all 0.16s cubic-bezier(0.4, 0, 0.2, 1);
+      cursor: pointer;
+    }
+    .btn-pill:active { transform: scale(0.97); }
+  </style>
+</head>
+<body>
+  <div id="stage-wrapper">
+    <canvas id="sceneCanvas"></canvas>
+
+    <!-- Top Header Overlay (Positioned cleanly inside 16:9 top bar) -->
+    <div id="ui-overlay" class="absolute inset-0 pointer-events-none">
+      <!-- Top Title Banner -->
+      <div class="absolute top-[1.6%] left-[1.8%] right-[1.8%] h-[7.8%] flex items-center justify-between px-5 bg-white/95 backdrop-blur border border-slate-200/90 rounded-xl shadow-sm pointer-events-auto">
+        <div class="flex items-center gap-3.5">
+          <div class="w-9 h-9 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">
+            ZWM
+          </div>
+          <div>
+            <div class="flex items-center gap-2.5">
+              <h1 class="text-slate-900 font-extrabold tracking-tight" style="font-size: clamp(13px, 1.28vw, 21px);">
+                Violation of Classical Probability in Parametric Down-Conversion
+              </h1>
+              <span class="px-2 py-0.5 text-xs font-semibold rounded-md bg-slate-100 text-slate-600 border border-slate-200 hidden sm:inline-block">
+                X. Y. Zou, L. J. Wang &amp; L. Mandel · Opt. Commun. 84, 351 (1991)
+              </span>
+            </div>
+            <p class="text-slate-500 font-medium" style="font-size: clamp(10px, 0.82vw, 13px);">
+              Comparing Cross-Coincidence (<span class="mono font-semibold text-indigo-600">R₁₂</span>) vs. Beam-Splitter Self-Coincidences (<span class="mono font-semibold text-emerald-600">R₁₁</span>, <span class="mono font-semibold text-amber-600">R₂₂</span>)
+            </p>
+          </div>
+        </div>
+
+        <!-- Source Type Toggle: Quantum SPDC vs Classical Light -->
+        <div class="flex items-center gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
+          <button id="btnQuantum" class="btn-pill px-3.5 py-1.5 rounded-lg font-bold text-xs sm:text-sm bg-indigo-600 text-white shadow-sm flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
+            Quantum SPDC (Twin Photons)
+          </button>
+          <button id="btnClassical" class="btn-pill px-3.5 py-1.5 rounded-lg font-semibold text-xs sm:text-sm text-slate-600 hover:text-slate-900 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            Classical Light (Wave Pulses)
+          </button>
+        </div>
+      </div>
+
+      <!-- Bottom Control Bar -->
+      <div class="absolute bottom-[1.6%] left-[1.8%] right-[1.8%] h-[8.2%] flex items-center justify-between px-4 bg-white/95 backdrop-blur border border-slate-200/90 rounded-xl shadow-sm pointer-events-auto">
+        <!-- 3 Measurement Configurations -->
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400 mr-1 hidden md:inline">Configuration:</span>
+          <button id="modeR12" class="btn-pill px-3.5 py-2 rounded-lg font-bold text-xs sm:text-sm bg-indigo-600 text-white shadow-sm border border-indigo-700">
+            1. Cross-Coincidence (R₁₂)
+          </button>
+          <button id="modeR11" class="btn-pill px-3.5 py-2 rounded-lg font-semibold text-xs sm:text-sm bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200">
+            2. Signal Self-Coinc. (R₁₁ · BS in Signal)
+          </button>
+          <button id="modeR22" class="btn-pill px-3.5 py-2 rounded-lg font-semibold text-xs sm:text-sm bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200">
+            3. Idler Self-Coinc. (R₂₂ · BS in Idler)
+          </button>
+        </div>
+
+        <!-- Playback & Simulation Controls -->
+        <div class="flex items-center gap-2">
+          <button id="btnStep" class="btn-pill px-3 py-1.5 rounded-lg font-semibold text-xs sm:text-sm bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200">
+            + Emit Event
+          </button>
+          <button id="btnPlayPause" class="btn-pill px-3 py-1.5 rounded-lg font-semibold text-xs sm:text-sm bg-slate-800 text-white hover:bg-slate-700">
+            Pause
+          </button>
+          <button id="btnReset" class="btn-pill px-3 py-1.5 rounded-lg font-semibold text-xs sm:text-sm bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200">
+            Reset Counts
+          </button>
+          <div class="hidden xl:flex items-center gap-1.5 pl-2 border-l border-slate-200">
+            <span class="text-xs font-semibold text-slate-500">Speed</span>
+            <input id="speedSlider" type="range" min="0.4" max="2.4" step="0.1" value="1.1" class="w-20 accent-indigo-600 cursor-pointer" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Zou, Wang, and Mandel (1991) Interactive Optical Setup & Inequality Simulator
+     * Logical Stage Resolution: 1600 x 900 (Strict 16:9 Aspect Ratio)
+     */
+    const LOGICAL_W = 1600;
+    const LOGICAL_H = 900;
+
+    const canvas = document.getElementById('sceneCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // Simulation & Experiment State
+    const state = {
+      mode: 'R12',            // 'R12' | 'R11' | 'R22'
+      sourceType: 'quantum',  // 'quantum' | 'classical'
+      running: true,
+      speed: 1.1,
+      time: 0,
+      emitTimer: 0,
+      accidentalTimer: 0,
+
+      // Smooth mechanical transition parameters [0..1] for BS, Mirror M, and shutters
+      bsInserted: 0,          // 0 = retracted out of beam, 1 = inserted in beam
+      mirrorInserted: 0,      // 0 = retracted out of Idler beam, 1 = inserted in Idler beam
+      blockSignal: 0,         // 0 = open, 1 = shutter blocking Signal beam
+      blockIdler: 0,          // 0 = open, 1 = shutter blocking Idler beam
+
+      // Active optical particles/wavepackets and electrical pulses
+      photons: [],
+      pulses: [],
+      flashes: { d1: 0, d2: 0, coinc: 0 },
+
+      // Live session event counters per mode
+      counts: {
+        R12: { d1: 0, d2: 0, coinc: 0, acc: 0, trials: 0 },
+        R11: { d1: 0, d2: 0, coinc: 0, acc: 0, trials: 0 },
+        R22: { d1: 0, d2: 0, coinc: 0, acc: 0, trials: 0 }
+      },
+
+      // Experimental benchmark values from Table 1 of Zou, Wang & Mandel (1991) (units: s^-1)
+      table1: {
+        R12: 118.02, R12_err: 0.45,
+        R12acc: 1.77, R12acc_err: 0.05,
+        R11: 0.382, R11_err: 0.025,
+        R11acc: 0.388, R11acc_err: 0.025,
+        R22: 0.385, R22_err: 0.025,
+        R22acc: 0.400, R22acc_err: 0.025
+      },
+
+      // Classical wave-pulse benchmark values (when Classical Light is selected)
+      classicalRates: {
+        R12: 118.02, R12acc: 1.77,
+        R11: 118.40, R11acc: 0.39,
+        R22: 118.40, R22acc: 0.40
+      }
+    };
+
+    // Optical Table Geometry Coordinates (Left Panel: x = 30..750, y = 100..805)
+    const OPTICS = {
+      pumpStart: { x: 375, y: 115 },
+      crystal:   { x: 375, y: 205, w: 76, h: 48 }, // LiIO3 crystal
+      // Beam paths from crystal exit (375, 229)
+      // Left arm (Signal): passes through BS node (295, 430) -> IF1 -> D1 (248, 550)
+      // Right arm (Idler): passes through Mirror M node (455, 385) -> IF2 -> D2 (505, 550)
+      // Reflected cross-path: Mirror M (455, 385) <-> BS (295, 430)
+      sigOrigin: { x: 356, y: 229 },
+      idlOrigin: { x: 394, y: 229 },
+      bsPos:     { x: 295, y: 430 },
+      bsPark:    { x: 185, y: 430 },
+      mPos:      { x: 455, y: 385 },
+      mPark:     { x: 565, y: 385 },
+      shutterSig:{ x: 332, y: 305 },
+      shutterIdl:{ x: 418, y: 305 },
+      d1:        { x: 256, y: 540, angle: 0.28 },
+      d2:        { x: 496, y: 540, angle: -0.28 },
+      amp1:      { x: 256, y: 635, w: 68, h: 38 },
+      amp2:      { x: 496, y: 635, w: 68, h: 38 },
+      cnt1:      { x: 195, y: 745, w: 94, h: 46 },
+      cntCoinc:  { x: 376, y: 745, w: 142, h: 46 },
+      cnt2:      { x: 557, y: 745, w: 94, h: 46 }
+    };
+
+    // Resize canvas with devicePixelRatio while keeping 1600x900 logical drawing coordinates
+    function resizeCanvas() {
+      const wrapper = document.getElementById('stage-wrapper');
+      const rect = wrapper.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // UI Event Listeners
+    const btnQuantum = document.getElementById('btnQuantum');
+    const btnClassical = document.getElementById('btnClassical');
+    const modeR12 = document.getElementById('modeR12');
+    const modeR11 = document.getElementById('modeR11');
+    const modeR22 = document.getElementById('modeR22');
+    const btnStep = document.getElementById('btnStep');
+    const btnPlayPause = document.getElementById('btnPlayPause');
+    const btnReset = document.getElementById('btnReset');
+    const speedSlider = document.getElementById('speedSlider');
+
+    function updateControlStyles() {
+      // Source toggle
+      if (state.sourceType === 'quantum') {
+        btnQuantum.className = 'btn-pill px-3.5 py-1.5 rounded-lg font-bold text-xs sm:text-sm bg-indigo-600 text-white shadow-sm flex items-center gap-1.5';
+        btnClassical.className = 'btn-pill px-3.5 py-1.5 rounded-lg font-semibold text-xs sm:text-sm text-slate-600 hover:text-slate-900 flex items-center gap-1.5';
+      } else {
+        btnQuantum.className = 'btn-pill px-3.5 py-1.5 rounded-lg font-semibold text-xs sm:text-sm text-slate-600 hover:text-slate-900 flex items-center gap-1.5';
+        btnClassical.className = 'btn-pill px-3.5 py-1.5 rounded-lg font-bold text-xs sm:text-sm bg-amber-500 text-white shadow-sm flex items-center gap-1.5';
+      }
+
+      // Mode buttons
+      const modeMap = { R12: modeR12, R11: modeR11, R22: modeR22 };
+      ['R12', 'R11', 'R22'].forEach(m => {
+        const el = modeMap[m];
+        if (state.mode === m) {
+          el.className = 'btn-pill px-3.5 py-2 rounded-lg font-bold text-xs sm:text-sm bg-indigo-600 text-white shadow-sm border border-indigo-700';
+        } else {
+          el.className = 'btn-pill px-3.5 py-2 rounded-lg font-semibold text-xs sm:text-sm bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200';
+        }
+      });
+    }
+
+    function setMode(newMode) {
+      state.mode = newMode;
+      state.photons = [];
+      state.pulses = [];
+      updateControlStyles();
+      // Emit a sample event shortly after switching so the user immediately sees the new path
+      setTimeout(() => spawnEmissionEvent(false), 180);
+    }
+
+    btnQuantum.addEventListener('click', () => {
+      state.sourceType = 'quantum';
+      state.photons = [];
+      state.pulses = [];
+      updateControlStyles();
+      spawnEmissionEvent(false);
+    });
+
+    btnClassical.addEventListener('click', () => {
+      state.sourceType = 'classical';
+      state.photons = [];
+      state.pulses = [];
+      updateControlStyles();
+      spawnEmissionEvent(false);
+    });
+
+    modeR12.addEventListener('click', () => setMode('R12'));
+    modeR11.addEventListener('click', () => setMode('R11'));
+    modeR22.addEventListener('click', () => setMode('R22'));
+
+    btnStep.addEventListener('click', () => {
+      spawnEmissionEvent(false);
+    });
+
+    btnPlayPause.addEventListener('click', () => {
+      state.running = !state.running;
+      btnPlayPause.textContent = state.running ? 'Pause' : 'Play';
+    });
+
+    btnReset.addEventListener('click', () => {
+      ['R12', 'R11', 'R22'].forEach(k => {
+        state.counts[k] = { d1: 0, d2: 0, coinc: 0, acc: 0, trials: 0 };
+      });
+      state.photons = [];
+      state.pulses = [];
+    });
+
+    speedSlider.addEventListener('input', (e) => {
+      state.speed = parseFloat(e.target.value);
+    });
+
+    /**
+     * Spawns a physical emission event (UV pump -> Crystal -> Signal/Idler paths)
+     * @param {boolean} isAccidental - Rare uncorrelated background/dark-count event
+     */
+    function spawnEmissionEvent(isAccidental = false) {
+      const m = state.mode;
+      const isQuantum = state.sourceType === 'quantum';
+      state.counts[m].trials++;
+
+      if (isAccidental) {
+        // Rare accidental coincidence: two uncorrelated background photons hit D1 & D2 within coincidence window
+        state.photons.push({
+          type: 'accidental',
+          x: OPTICS.d1.x - 14, y: OPTICS.d1.y - 48,
+          tx: OPTICS.d1.x, ty: OPTICS.d1.y,
+          progress: 0, speed: 2.8, target: 'D1', isQuantum, isAcc: true, energy: 0.7
+        });
+        state.photons.push({
+          type: 'accidental',
+          x: OPTICS.d2.x + 14, y: OPTICS.d2.y - 48,
+          tx: OPTICS.d2.x, ty: OPTICS.d2.y,
+          progress: 0, speed: 2.8, target: 'D2', isQuantum, isAcc: true, energy: 0.7
+        });
+        return;
+      }
+
+      // 1. UV Pump photon travels into LiIO3 crystal, then triggers down-conversion
+      const pairId = Math.random().toString(36).slice(2);
+      // Pre-decide random quantum outcome at BS if in R11 or R22 mode
+      const goLeftToD1 = Math.random() < 0.5;
+
+      state.photons.push({
+        stage: 'pump',
+        pairId,
+        mode: m,
+        isQuantum,
+        goLeftToD1,
+        x: OPTICS.pumpStart.x,
+        y: OPTICS.pumpStart.y,
+        tx: OPTICS.crystal.x,
+        ty: OPTICS.crystal.y,
+        progress: 0,
+        speed: 2.3
+      });
+    }
+
+    /**
+     * When UV Pump reaches LiIO3 crystal, generate Signal and Idler photons/wavepackets
+     */
+    function triggerDownConversion(pumpEvt) {
+      const { mode, isQuantum, goLeftToD1, pairId } = pumpEvt;
+
+      if (mode === 'R12') {
+        // MODE 1: Cross-Coincidence R12
+        // BS and Mirror M are retracted. Signal goes directly to D1; Idler goes directly to D2.
+        state.photons.push({
+          stage: 'arm', arm: 'signal', pairId, mode, isQuantum,
+          waypoints: [OPTICS.sigOrigin, OPTICS.d1],
+          segIndex: 0, segProgress: 0, speed: 1.65, target: 'D1', energy: 1.0
+        });
+        state.photons.push({
+          stage: 'arm', arm: 'idler', pairId, mode, isQuantum,
+          waypoints: [OPTICS.idlOrigin, OPTICS.d2],
+          segIndex: 0, segProgress: 0, speed: 1.65, target: 'D2', energy: 1.0
+        });
+      } else if (mode === 'R11') {
+        // MODE 2: Signal Self-Coincidence R11
+        // Idler beam is blocked by shutter; BS is inserted into Signal beam; Mirror M reflects Signal onto D2.
+        state.photons.push({
+          stage: 'arm', arm: 'idler_blocked', pairId, mode, isQuantum,
+          waypoints: [OPTICS.idlOrigin, OPTICS.shutterIdl],
+          segIndex: 0, segProgress: 0, speed: 1.65, target: 'BLOCK', energy: 1.0
+        });
+
+        if (isQuantum) {
+          // Single Fock photon |1>_s hits 50/50 BS: EITHER transmits to D1 OR reflects via M to D2 (anti-bunched!)
+          if (goLeftToD1) {
+            state.photons.push({
+              stage: 'arm', arm: 'signal', pairId, mode, isQuantum,
+              waypoints: [OPTICS.sigOrigin, OPTICS.bsPos, OPTICS.d1],
+              segIndex: 0, segProgress: 0, speed: 1.65, target: 'D1', energy: 1.0
+            });
+          } else {
+            state.photons.push({
+              stage: 'arm', arm: 'signal', pairId, mode, isQuantum,
+              waypoints: [OPTICS.sigOrigin, OPTICS.bsPos, OPTICS.mPos, OPTICS.d2],
+              segIndex: 0, segProgress: 0, speed: 1.65, target: 'D2', energy: 1.0
+            });
+          }
+        } else {
+          // Classical wave packet splits into BOTH transmitted (50%) and reflected (50%) arms simultaneously!
+          state.photons.push({
+            stage: 'arm', arm: 'signal', pairId, mode, isQuantum,
+            waypoints: [OPTICS.sigOrigin, OPTICS.bsPos, OPTICS.d1],
+            segIndex: 0, segProgress: 0, speed: 1.65, target: 'D1', energy: 0.55
+          });
+          state.photons.push({
+            stage: 'arm', arm: 'signal', pairId, mode, isQuantum,
+            waypoints: [OPTICS.sigOrigin, OPTICS.bsPos, OPTICS.mPos, OPTICS.d2],
+            segIndex: 0, segProgress: 0, speed: 1.65, target: 'D2', energy: 0.55
+          });
+        }
+      } else if (mode === 'R22') {
+        // MODE 3: Idler Self-Coincidence R22
+        // Signal beam is blocked by shutter; Mirror M deflects Idler onto inserted BS -> D1 & D2.
+        state.photons.push({
+          stage: 'arm', arm: 'signal_blocked', pairId, mode, isQuantum,
+          waypoints: [OPTICS.sigOrigin, OPTICS.shutterSig],
+          segIndex: 0, segProgress: 0, speed: 1.65, target: 'BLOCK', energy: 1.0
+        });
+
+        if (isQuantum) {
+          // Single Fock photon |1>_i reflects off M onto 50/50 BS: EITHER transmits to D1 OR reflects to D2!
+          if (goLeftToD1) {
+            state.photons.push({
+              stage: 'arm', arm: 'idler', pairId, mode, isQuantum,
+              waypoints: [OPTICS.idlOrigin, OPTICS.mPos, OPTICS.bsPos, OPTICS.d1],
+              segIndex: 0, segProgress: 0, speed: 1.65, target: 'D1', energy: 1.0
+            });
+          } else {
+            state.photons.push({
+              stage: 'arm', arm: 'idler', pairId, mode, isQuantum,
+              waypoints: [OPTICS.idlOrigin, OPTICS.mPos, OPTICS.bsPos, OPTICS.d2],
+              segIndex: 0, segProgress: 0, speed: 1.65, target: 'D2', energy: 1.0
+            });
+          }
+        } else {
+          // Classical wave packet splits at BS into BOTH D1 and D2 simultaneously!
+          state.photons.push({
+            stage: 'arm', arm: 'idler', pairId, mode, isQuantum,
+            waypoints: [OPTICS.idlOrigin, OPTICS.mPos, OPTICS.bsPos, OPTICS.d1],
+            segIndex: 0, segProgress: 0, speed: 1.65, target: 'D1', energy: 0.55
+          });
+          state.photons.push({
+            stage: 'arm', arm: 'idler', pairId, mode, isQuantum,
+            waypoints: [OPTICS.idlOrigin, OPTICS.mPos, OPTICS.bsPos, OPTICS.d2],
+            segIndex: 0, segProgress: 0, speed: 1.65, target: 'D2', energy: 0.55
+          });
+        }
+      }
+    }
+
+    /**
+     * When a photon hits D1 or D2, spawn an electrical discriminator pulse down the coaxial cables
+     */
+    function triggerDetectorHit(detector, pairId, mode, isAcc) {
+      const mCounts = state.counts[mode];
+      if (detector === 'D1') {
+        state.flashes.d1 = 1.0;
+        mCounts.d1++;
+        // Pulse to Counter 1 (left)
+        state.pulses.push({
+          path: [
+            { x: OPTICS.d1.x, y: OPTICS.d1.y + 18 },
+            { x: OPTICS.amp1.x, y: OPTICS.amp1.y },
+            { x: OPTICS.amp1.x, y: 702 },
+            { x: OPTICS.cnt1.x, y: 702 },
+            { x: OPTICS.cnt1.x, y: OPTICS.cnt1.y - 23 }
+          ],
+          seg: 0, t: 0, speed: 2.8, branch: 'single', color: '#0284c7'
+        });
+        // Pulse to Coincidence Counter (center)
+        state.pulses.push({
+          path: [
+            { x: OPTICS.amp1.x, y: OPTICS.amp1.y + 19 },
+            { x: OPTICS.amp1.x, y: 702 },
+            { x: 342, y: 702 },
+            { x: 342, y: OPTICS.cntCoinc.y - 23 }
+          ],
+          seg: 0, t: 0, speed: 2.8, branch: 'coinc_L', pairId, mode, isAcc, color: '#4f46e5'
+        });
+      } else if (detector === 'D2') {
+        state.flashes.d2 = 1.0;
+        mCounts.d2++;
+        // Pulse to Counter 2 (right)
+        state.pulses.push({
+          path: [
+            { x: OPTICS.d2.x, y: OPTICS.d2.y + 18 },
+            { x: OPTICS.amp2.x, y: OPTICS.amp2.y },
+            { x: OPTICS.amp2.x, y: 702 },
+            { x: OPTICS.cnt2.x, y: 702 },
+            { x: OPTICS.cnt2.x, y: OPTICS.cnt2.y - 23 }
+          ],
+          seg: 0, t: 0, speed: 2.8, branch: 'single', color: '#e11d48'
+        });
+        // Pulse to Coincidence Counter (center)
+        state.pulses.push({
+          path: [
+            { x: OPTICS.amp2.x, y: OPTICS.amp2.y + 19 },
+            { x: OPTICS.amp2.x, y: 702 },
+            { x: 410, y: 702 },
+            { x: 410, y: OPTICS.cntCoinc.y - 23 }
+          ],
+          seg: 0, t: 0, speed: 2.8, branch: 'coinc_R', pairId, mode, isAcc, color: '#4f46e5'
+        });
+      }
+    }
+
+    // Track arriving coincidence pulses within gate window
+    const pendingCoincLeft = new Map();
+    const pendingCoincRight = new Map();
+
+    function updateSimulation(dt) {
+      // Smoothly animate optical component positions (BS, Mirror M, shutters)
+      const targetBS = (state.mode === 'R11' || state.mode === 'R22') ? 1 : 0;
+      const targetM  = (state.mode === 'R11' || state.mode === 'R22') ? 1 : 0;
+      const targetBlockSig = (state.mode === 'R22') ? 1 : 0;
+      const targetBlockIdl = (state.mode === 'R11') ? 1 : 0;
+
+      const lerpRate = Math.min(1, dt * 8);
+      state.bsInserted += (targetBS - state.bsInserted) * lerpRate;
+      state.mirrorInserted += (targetM - state.mirrorInserted) * lerpRate;
+      state.blockSignal += (targetBlockSig - state.blockSignal) * lerpRate;
+      state.blockIdler += (targetBlockIdl - state.blockIdler) * lerpRate;
+
+      // Decay detector & coincidence flashes
+      state.flashes.d1 = Math.max(0, state.flashes.d1 - dt * 3.5);
+      state.flashes.d2 = Math.max(0, state.flashes.d2 - dt * 3.5);
+      state.flashes.coinc = Math.max(0, state.flashes.coinc - dt * 2.6);
+
+      if (!state.running) return;
+
+      const scaledDt = dt * state.speed;
+      state.time += scaledDt;
+      state.emitTimer += scaledDt;
+      state.accidentalTimer += scaledDt;
+
+      // Periodic emission of down-conversion events
+      if (state.emitTimer >= 1.15) {
+        state.emitTimer = 0;
+        spawnEmissionEvent(false);
+      }
+
+      // Occasional rare accidental background coincidence (~every 11s)
+      if (state.accidentalTimer >= 11.5) {
+        state.accidentalTimer = 0;
+        spawnEmissionEvent(true);
+      }
+
+      // Update photons/wavepackets
+      for (let i = state.photons.length - 1; i >= 0; i--) {
+        const p = state.photons[i];
+        if (p.type === 'accidental') {
+          p.progress += scaledDt * p.speed;
+          if (p.progress >= 1) {
+            triggerDetectorHit(p.target, 'acc_' + Math.floor(state.time * 10), state.mode, true);
+            state.photons.splice(i, 1);
+          }
+          continue;
+        }
+
+        if (p.stage === 'pump') {
+          p.progress += scaledDt * p.speed;
+          if (p.progress >= 1) {
+            triggerDownConversion(p);
+            state.photons.splice(i, 1);
+          }
+        } else if (p.stage === 'arm') {
+          const pts = p.waypoints;
+          const a = pts[p.segIndex];
+          const b = pts[p.segIndex + 1];
+          const segLen = Math.hypot(b.x - a.x, b.y - a.y);
+          const step = (scaledDt * p.speed * 185) / Math.max(1, segLen);
+          p.segProgress += step;
+
+          if (p.segProgress >= 1) {
+            p.segIndex++;
+            p.segProgress = 0;
+            if (p.segIndex >= pts.length - 1) {
+              if (p.target === 'D1' || p.target === 'D2') {
+                triggerDetectorHit(p.target, p.pairId, p.mode, false);
+              }
+              state.photons.splice(i, 1);
+            }
+          }
+        }
+      }
+
+      // Update electrical pulses along coaxial wires
+      for (let i = state.pulses.length - 1; i >= 0; i--) {
+        const pl = state.pulses[i];
+        const a = pl.path[pl.seg];
+        const b = pl.path[pl.seg + 1];
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        pl.t += (scaledDt * pl.speed * 165) / Math.max(1, len);
+
+        if (pl.t >= 1) {
+          pl.seg++;
+          pl.t = 0;
+          if (pl.seg >= pl.path.length - 1) {
+            // Check coincidence arrival at center box
+            if (pl.branch === 'coinc_L') {
+              if (pendingCoincRight.has(pl.pairId)) {
+                pendingCoincRight.delete(pl.pairId);
+                registerCoincidence(pl.mode, pl.isAcc);
+              } else {
+                pendingCoincLeft.set(pl.pairId, performance.now());
+              }
+            } else if (pl.branch === 'coinc_R') {
+              if (pendingCoincLeft.has(pl.pairId)) {
+                pendingCoincLeft.delete(pl.pairId);
+                registerCoincidence(pl.mode, pl.isAcc);
+              } else {
+                pendingCoincRight.set(pl.pairId, performance.now());
+              }
+            }
+            state.pulses.splice(i, 1);
+          }
+        }
+      }
+
+      // Clean stale single arrivals outside coincidence window
+      const now = performance.now();
+      for (const [k, ts] of pendingCoincLeft) {
+        if (now - ts > 600) pendingCoincLeft.delete(k);
+      }
+      for (const [k, ts] of pendingCoincRight) {
+        if (now - ts > 600) pendingCoincRight.delete(k);
+      }
+    }
+
+    function registerCoincidence(mode, isAcc) {
+      state.flashes.coinc = 1.0;
+      if (isAcc) {
+        state.counts[mode].acc++;
+      } else {
+        state.counts[mode].coinc++;
+      }
+    }
+
+    // ==================== RENDERING HELPERS ====================
+
+    function drawRoundedRect(x, y, w, h, r, fill, stroke, lineWidth = 1.5) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+      if (fill) {
+        ctx.fillStyle = fill;
+        ctx.fill();
+      }
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+      }
+    }
+
+    function drawDashedBeam(x1, y1, x2, y2, color, width = 2.5, dashed = false) {
+      ctx.save();
+      ctx.beginPath();
+      if (dashed) ctx.setLineDash([7, 6]);
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    /**
+     * Left Panel: Optical Table & Electronic Coincidence Circuit (Matching Zou-Wang-Mandel Diagram)
+     */
+    function drawOpticalSchematic() {
+      const panelX = 28, panelY = 98, panelW = 706, panelH = 704;
+      drawRoundedRect(panelX, panelY, panelW, panelH, 16, '#ffffff', '#e2e8f0', 1.5);
+
+      // Subtle optical breadboard grid
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(panelX + 1, panelY + 1, panelW - 2, panelH - 2, 15);
+      ctx.clip();
+      ctx.fillStyle = '#cbd5e1';
+      for (let gx = panelX + 26; gx < panelX + panelW - 15; gx += 28) {
+        for (let gy = panelY + 46; gy < panelY + panelH - 15; gy += 28) {
+          ctx.beginPath();
+          ctx.arc(gx, gy, 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+
+      // Panel Header Badge
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '700 15px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('Zou–Wang–Mandel Experimental Apparatus', panelX + 20, panelY + 28);
+
+      const modeBadgeText = state.mode === 'R12'
+        ? 'MODE 1: Cross-Coincidence R₁₂ (BS & M Retracted)'
+        : state.mode === 'R11'
+          ? 'MODE 2: Signal Self-Coincidence R₁₁ (BS in Signal, Idler Blocked)'
+          : 'MODE 3: Idler Self-Coincidence R₂₂ (BS in Idler, Signal Blocked)';
+      const badgeColor = state.mode === 'R12' ? '#4f46e5' : state.mode === 'R11' ? '#059669' : '#d97706';
+      drawRoundedRect(panelX + 345, panelY + 11, 342, 24, 6, badgeColor + '15', badgeColor + '40', 1);
+      ctx.fillStyle = badgeColor;
+      ctx.font = '700 11.5px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(modeBadgeText, panelX + 516, panelY + 27);
+
+      // 1. UV Pump Beam (Vertical from top into LiIO3 crystal)
+      drawDashedBeam(OPTICS.pumpStart.x, OPTICS.pumpStart.y, OPTICS.crystal.x, OPTICS.crystal.y - 24, 'rgba(124, 58, 237, 0.35)', 5);
+      drawDashedBeam(OPTICS.pumpStart.x, OPTICS.pumpStart.y, OPTICS.crystal.x, OPTICS.crystal.y - 24, '#7c3aed', 2);
+      // Arrowhead on UV Pump
+      ctx.fillStyle = '#7c3aed';
+      ctx.beginPath();
+      ctx.moveTo(375, 152); ctx.lineTo(370, 141); ctx.lineTo(380, 141); ctx.closePath(); ctx.fill();
+      ctx.font = '700 13px Inter, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('UV Pump', 362, 144);
+      ctx.font = '500 11px JetBrains Mono, monospace';
+      ctx.fillStyle = '#6d28d9';
+      ctx.fillText('(351.1 nm)', 362, 158);
+
+      // 2. Nonlinear Crystal (LiIO3)
+      const cr = OPTICS.crystal;
+      const gradCr = ctx.createLinearGradient(cr.x - cr.w / 2, cr.y - cr.h / 2, cr.x + cr.w / 2, cr.y + cr.h / 2);
+      gradCr.addColorStop(0, '#e0f2fe');
+      gradCr.addColorStop(0.5, '#bae6fd');
+      gradCr.addColorStop(1, '#7dd3fc');
+      drawRoundedRect(cr.x - cr.w / 2, cr.y - cr.h / 2, cr.w, cr.h, 6, gradCr, '#0284c7', 2);
+      ctx.fillStyle = '#0c4a6e';
+      ctx.font = '700 14px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('LiIO₃', cr.x, cr.y + 5);
+
+      // 3. Optical Beam Guides (Active vs Blocked/Inactive paths)
+      // Signal Arm (Left)
+      if (state.mode === 'R22') {
+        // Signal blocked at shutter
+        drawDashedBeam(OPTICS.sigOrigin.x, OPTICS.sigOrigin.y, OPTICS.shutterSig.x, OPTICS.shutterSig.y, 'rgba(225, 29, 72, 0.45)', 3);
+        drawDashedBeam(OPTICS.shutterSig.x, OPTICS.shutterSig.y, OPTICS.d1.x, OPTICS.d1.y, 'rgba(148, 163, 184, 0.25)', 1.5, true);
+      } else {
+        drawDashedBeam(OPTICS.sigOrigin.x, OPTICS.sigOrigin.y, OPTICS.d1.x, OPTICS.d1.y, 'rgba(225, 29, 72, 0.28)', 4);
+      }
+
+      // Idler Arm (Right)
+      if (state.mode === 'R11') {
+        // Idler blocked at shutter
+        drawDashedBeam(OPTICS.idlOrigin.x, OPTICS.idlOrigin.y, OPTICS.shutterIdl.x, OPTICS.shutterIdl.y, 'rgba(2, 132, 199, 0.45)', 3);
+        drawDashedBeam(OPTICS.shutterIdl.x, OPTICS.shutterIdl.y, OPTICS.d2.x, OPTICS.d2.y, 'rgba(148, 163, 184, 0.25)', 1.5, true);
+      } else if (state.mode === 'R22') {
+        // Idler reflects off M onto BS -> splits to D1 and D2
+        drawDashedBeam(OPTICS.idlOrigin.x, OPTICS.idlOrigin.y, OPTICS.mPos.x, OPTICS.mPos.y, 'rgba(2, 132, 199, 0.32)', 4);
+        drawDashedBeam(OPTICS.mPos.x, OPTICS.mPos.y, OPTICS.bsPos.x, OPTICS.bsPos.y, 'rgba(2, 132, 199, 0.32)', 3.5);
+        drawDashedBeam(OPTICS.bsPos.x, OPTICS.bsPos.y, OPTICS.d1.x, OPTICS.d1.y, 'rgba(2, 132, 199, 0.28)', 3);
+        // Reflected off BS back to D2
+        drawDashedBeam(OPTICS.bsPos.x, OPTICS.bsPos.y, OPTICS.d2.x, OPTICS.d2.y, 'rgba(2, 132, 199, 0.22)', 2.5, true);
+      } else {
+        // R12: Idler travels directly to D2
+        drawDashedBeam(OPTICS.idlOrigin.x, OPTICS.idlOrigin.y, OPTICS.d2.x, OPTICS.d2.y, 'rgba(2, 132, 199, 0.28)', 4);
+      }
+
+      // Cross-path between BS and M in R11 mode (Signal reflects at BS -> M -> D2)
+      if (state.mode === 'R11') {
+        drawDashedBeam(OPTICS.bsPos.x, OPTICS.bsPos.y, OPTICS.mPos.x, OPTICS.mPos.y, 'rgba(225, 29, 72, 0.30)', 3.5);
+        drawDashedBeam(OPTICS.mPos.x, OPTICS.mPos.y, OPTICS.d2.x, OPTICS.d2.y, 'rgba(225, 29, 72, 0.30)', 3.5);
+      }
+
+      // Beam Labels ("Signal" & "Idler")
+      ctx.font = '700 13px Inter, sans-serif';
+      ctx.fillStyle = '#e11d48';
+      ctx.textAlign = 'right';
+      ctx.fillText('Signal', 330, 268);
+      ctx.font = '500 10.5px JetBrains Mono, monospace';
+      ctx.fillText('(702.2 nm)', 330, 281);
+
+      ctx.font = '700 13px Inter, sans-serif';
+      ctx.fillStyle = '#0284c7';
+      ctx.textAlign = 'left';
+      ctx.fillText('Idler', 422, 268);
+      ctx.font = '500 10.5px JetBrains Mono, monospace';
+      ctx.fillText('(702.2 nm)', 422, 281);
+
+      // 4. Beam Shutters / Blockers (Animated when blocking Signal or Idler)
+      drawBeamBlocker(OPTICS.shutterSig.x, OPTICS.shutterSig.y, state.blockSignal, 'Signal Blocked');
+      drawBeamBlocker(OPTICS.shutterIdl.x, OPTICS.shutterIdl.y, state.blockIdler, 'Idler Blocked');
+
+      // 5. Movable 50/50 Beam Splitter (BS)
+      const bsX = OPTICS.bsPark.x + (OPTICS.bsPos.x - OPTICS.bsPark.x) * state.bsInserted;
+      const bsY = OPTICS.bsPark.y + (OPTICS.bsPos.y - OPTICS.bsPark.y) * state.bsInserted;
+      drawBeamSplitter(bsX, bsY, state.bsInserted > 0.5);
+
+      // 6. Movable Mirror (M)
+      const mX = OPTICS.mPark.x + (OPTICS.mPos.x - OPTICS.mPark.x) * state.mirrorInserted;
+      const mY = OPTICS.mPark.y + (OPTICS.mPos.y - OPTICS.mPark.y) * state.mirrorInserted;
+      drawMirror(mX, mY, state.mirrorInserted > 0.5);
+
+      // 7. Interference Filters (IF) & Single-Photon Detectors (D1, D2)
+      drawDetectorAssembly(OPTICS.d1.x, OPTICS.d1.y, OPTICS.d1.angle, 'D₁', state.flashes.d1, '#e11d48');
+      drawDetectorAssembly(OPTICS.d2.x, OPTICS.d2.y, OPTICS.d2.angle, 'D₂', state.flashes.d2, '#0284c7');
+
+      // 8. Electronics Wiring (Detectors -> Amp. & Disc. -> Counters)
+      drawElectronicsWiring();
+
+      // 9. Amp. & Disc. Boxes
+      drawAmpDiscBox(OPTICS.amp1.x, OPTICS.amp1.y, OPTICS.amp1.w, OPTICS.amp1.h);
+      drawAmpDiscBox(OPTICS.amp2.x, OPTICS.amp2.y, OPTICS.amp2.w, OPTICS.amp2.h);
+
+      // 10. Bottom Counters (Counter 1, Coincidence Counter, Counter 2)
+      const cMode = state.counts[state.mode];
+      drawCounterBox(OPTICS.cnt1.x, OPTICS.cnt1.y, OPTICS.cnt1.w, OPTICS.cnt1.h, 'Counter 1', `N₁ = ${cMode.d1}`, 0, '#0284c7');
+      drawCounterBox(
+        OPTICS.cntCoinc.x, OPTICS.cntCoinc.y, OPTICS.cntCoinc.w, OPTICS.cntCoinc.h,
+        `Coincidence (${state.mode})`,
+        `N = ${cMode.coinc} (acc: ${cMode.acc})`,
+        state.flashes.coinc,
+        '#4f46e5'
+      );
+      drawCounterBox(OPTICS.cnt2.x, OPTICS.cnt2.y, OPTICS.cnt2.w, OPTICS.cnt2.h, 'Counter 2', `N₂ = ${cMode.d2}`, 0, '#e11d48');
+
+      // 11. Draw Live Optical Photons / Wavepackets
+      drawPhotons();
+
+      // 12. Draw Live Electrical Pulses on Coax Cables
+      drawElectricalPulses();
+    }
+
+    function drawBeamBlocker(x, y, amount, label) {
+      if (amount < 0.03) return;
+      ctx.save();
+      ctx.globalAlpha = amount;
+      const offsetX = (1 - amount) * -28;
+      drawRoundedRect(x - 16 + offsetX, y - 6, 32, 12, 3, '#334155', '#0f172a', 1.5);
+      // Warning stripes
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(x - 10 + offsetX, y - 4, 5, 8);
+      ctx.fillRect(x + 2 + offsetX, y - 4, 5, 8);
+
+      ctx.fillStyle = '#b45309';
+      ctx.font = '700 10.5px Inter, sans-serif';
+      ctx.textAlign = x < 375 ? 'right' : 'left';
+      ctx.fillText(label, x + (x < 375 ? -22 : 22), y + 4);
+      ctx.restore();
+    }
+
+    function drawBeamSplitter(x, y, active) {
+      ctx.save();
+      ctx.translate(x, y);
+      // Guide rail indicator
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(OPTICS.bsPark.x - x, 0);
+      ctx.lineTo(OPTICS.bsPos.x - x, 0);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.rotate(-0.62);
+      // Half-silvered plate
+      drawRoundedRect(-26, -4, 52, 8, 2, active ? 'rgba(56, 189, 248, 0.55)' : 'rgba(148, 163, 184, 0.35)', active ? '#0284c7' : '#64748b', 1.8);
+      // Dielectric coating line
+      ctx.strokeStyle = active ? '#0369a1' : '#94a3b8';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-24, 0);
+      ctx.lineTo(24, 0);
+      ctx.stroke();
+      ctx.restore();
+
+      // Label
+      ctx.fillStyle = active ? '#0369a1' : '#64748b';
+      ctx.font = '700 13px Inter, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('BS', x - 24, y - 4);
+      ctx.font = '500 10px Inter, sans-serif';
+      ctx.fillText(active ? '(50/50 In)' : '(Out)', x - 24, y + 9);
+    }
+
+    function drawMirror(x, y, active) {
+      ctx.save();
+      ctx.translate(x, y);
+      // Guide rail indicator
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(OPTICS.mPark.x - x, 0);
+      ctx.lineTo(OPTICS.mPos.x - x, 0);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.rotate(0.58);
+      // Mirror substrate + reflective face
+      drawRoundedRect(-26, -5, 52, 9, 2, active ? '#94a3b8' : '#cbd5e1', '#334155', 1.6);
+      ctx.fillStyle = active ? '#38bdf8' : '#e2e8f0';
+      ctx.fillRect(-25, 2, 50, 3);
+      ctx.restore();
+
+      // Label
+      ctx.fillStyle = active ? '#0f172a' : '#64748b';
+      ctx.font = '700 13px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('M', x + 26, y - 4);
+      ctx.font = '500 10px Inter, sans-serif';
+      ctx.fillText(active ? '(Mirror In)' : '(Out)', x + 26, y + 9);
+    }
+
+    function drawDetectorAssembly(x, y, angle, label, flash, accentColor) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+
+      // Interference Filter (IF) plates in front of detector
+      drawRoundedRect(-22, -26, 44, 4, 1.5, '#cbd5e1', '#475569', 1);
+      drawRoundedRect(-22, -20, 44, 4, 1.5, '#e2e8f0', '#475569', 1);
+
+      // Detector Cup / PMT / SPAD housing
+      if (flash > 0.05) {
+        ctx.shadowColor = accentColor;
+        ctx.shadowBlur = 22 * flash;
+      }
+      ctx.beginPath();
+      ctx.arc(0, -4, 21, 0, Math.PI, false);
+      ctx.closePath();
+      ctx.fillStyle = flash > 0.1 ? accentColor : '#f1f5f9';
+      ctx.fill();
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      ctx.restore();
+
+      // Labels for IF and D1/D2
+      const side = x < 375 ? -1 : 1;
+      ctx.fillStyle = '#475569';
+      ctx.font = '700 11.5px Inter, sans-serif';
+      ctx.textAlign = side < 0 ? 'right' : 'left';
+      ctx.fillText('IF', x + side * 28, y - 16);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 14px Inter, sans-serif';
+      ctx.fillText(label, x + side * 28, y + 8);
+    }
+
+    function drawElectronicsWiring() {
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 2;
+
+      // D1 -> Amp1 -> Bus -> Counter 1 & Coincidence
+      ctx.beginPath();
+      ctx.moveTo(OPTICS.d1.x, OPTICS.d1.y + 18);
+      ctx.lineTo(OPTICS.amp1.x, OPTICS.amp1.y - 19);
+      ctx.moveTo(OPTICS.amp1.x, OPTICS.amp1.y + 19);
+      ctx.lineTo(OPTICS.amp1.x, 702);
+      ctx.lineTo(OPTICS.cnt1.x, 702);
+      ctx.lineTo(OPTICS.cnt1.x, OPTICS.cnt1.y - 23);
+      ctx.moveTo(OPTICS.amp1.x, 702);
+      ctx.lineTo(342, 702);
+      ctx.lineTo(342, OPTICS.cntCoinc.y - 23);
+      ctx.stroke();
+
+      // D2 -> Amp2 -> Bus -> Counter 2 & Coincidence
+      ctx.beginPath();
+      ctx.moveTo(OPTICS.d2.x, OPTICS.d2.y + 18);
+      ctx.lineTo(OPTICS.amp2.x, OPTICS.amp2.y - 19);
+      ctx.moveTo(OPTICS.amp2.x, OPTICS.amp2.y + 19);
+      ctx.lineTo(OPTICS.amp2.x, 702);
+      ctx.lineTo(OPTICS.cnt2.x, 702);
+      ctx.lineTo(OPTICS.cnt2.x, OPTICS.cnt2.y - 23);
+      ctx.moveTo(OPTICS.amp2.x, 702);
+      ctx.lineTo(410, 702);
+      ctx.lineTo(410, OPTICS.cntCoinc.y - 23);
+      ctx.stroke();
+
+      // Solder junction dots
+      ctx.fillStyle = '#1e293b';
+      [OPTICS.amp1.x, OPTICS.amp2.x].forEach(jx => {
+        ctx.beginPath();
+        ctx.arc(jx, 702, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    function drawAmpDiscBox(cx, cy, w, h) {
+      drawRoundedRect(cx - w / 2, cy - h / 2, w, h, 6, '#f8fafc', '#334155', 1.6);
+      ctx.fillStyle = '#1e293b';
+      ctx.font = '700 10.5px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Amp. &', cx, cy - 2);
+      ctx.fillText('Disc.', cx, cy + 10);
+    }
+
+    function drawCounterBox(cx, cy, w, h, title, readout, flash, accent) {
+      ctx.save();
+      if (flash > 0.05) {
+        ctx.shadowColor = accent;
+        ctx.shadowBlur = 24 * flash;
+      }
+      const bg = flash > 0.1 ? '#eef2ff' : '#ffffff';
+      drawRoundedRect(cx - w / 2, cy - h / 2, w, h, 8, bg, flash > 0.1 ? accent : '#334155', flash > 0.1 ? 2.4 : 1.7);
+      ctx.shadowBlur = 0;
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '700 11.5px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(title, cx, cy - 4);
+
+      ctx.fillStyle = accent;
+      ctx.font = '700 11px JetBrains Mono, monospace';
+      ctx.fillText(readout, cx, cy + 12);
+      ctx.restore();
+    }
+
+    function drawPhotons() {
+      for (const p of state.photons) {
+        let x, y, color, radius, isWave = !p.isQuantum;
+
+        if (p.type === 'accidental') {
+          x = p.x + (p.tx - p.x) * p.progress;
+          y = p.y + (p.ty - p.y) * p.progress;
+          color = '#94a3b8';
+          radius = 5;
+        } else if (p.stage === 'pump') {
+          x = p.x + (p.tx - p.x) * p.progress;
+          y = p.y + (p.ty - p.y) * p.progress;
+          color = '#7c3aed';
+          radius = 6.5;
+        } else {
+          const a = p.waypoints[p.segIndex];
+          const b = p.waypoints[p.segIndex + 1];
+          x = a.x + (b.x - a.x) * p.segProgress;
+          y = a.y + (b.y - a.y) * p.segProgress;
+          color = p.arm.startsWith('signal') ? '#e11d48' : '#0284c7';
+          radius = p.energy < 0.8 ? 5.2 : 6.2;
+        }
+
+        ctx.save();
+        if (isWave && p.stage === 'arm') {
+          // Classical light wavepacket visualization (oscillating wave train)
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 2.4;
+          ctx.shadowColor = color;
+          ctx.shadowBlur = 8;
+          ctx.beginPath();
+          for (let k = -14; k <= 14; k += 2) {
+            const wy = y + k;
+            const wx = x + Math.sin((k + state.time * 40) * 0.45) * 6 * Math.exp(-(k * k) / 90);
+            if (k === -14) ctx.moveTo(wx, wy);
+            else ctx.lineTo(wx, wy);
+          }
+          ctx.stroke();
+        } else {
+          // Quantum single-photon wavepacket / corpuscle
+          ctx.shadowColor = color;
+          ctx.shadowBlur = 12;
+          ctx.beginPath();
+          ctx.arc(x, y, radius, 0, Math.PI * 2);
+          ctx.fillStyle = color;
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(x, y, radius * 0.45, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    function drawElectricalPulses() {
+      for (const pl of state.pulses) {
+        const a = pl.path[pl.seg];
+        const b = pl.path[pl.seg + 1];
+        const x = a.x + (b.x - a.x) * pl.t;
+        const y = a.y + (b.y - a.y) * pl.t;
+
+        ctx.save();
+        ctx.shadowColor = pl.color;
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = pl.color;
+        ctx.beginPath();
+        ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    /**
+     * Right Panel: Classical Inequality, Table 1 Data & Visual Comparison Chart
+     */
+    function drawAnalysisPanel() {
+      const rx = 752, ry = 98, rw = 820, rh = 704;
+      drawRoundedRect(rx, ry, rw, rh, 16, '#ffffff', '#e2e8f0', 1.5);
+
+      const isQuantum = state.sourceType === 'quantum';
+      const rates = isQuantum ? state.table1 : state.classicalRates;
+
+      const net12 = rates.R12 - rates.R12acc;
+      const net11 = rates.R11 - rates.R11acc;
+      const net22 = rates.R22 - rates.R22acc;
+      const rhs   = 0.5 * (net11 + net22);
+      const violated = net12 > rhs;
+
+      // Section 1: Classical Probability / Cauchy-Schwarz Inequality Card
+      const card1Y = ry + 18;
+      drawRoundedRect(rx + 20, card1Y, rw - 40, 178, 12, violated ? '#fef2f2' : '#ecfdf5', violated ? '#fecaca' : '#a7f3d0', 1.5);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '700 15px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('1. Classical Inequality (Zou, Wang & Mandel, Eq. 1)', rx + 38, card1Y + 28);
+
+      // Status Pill
+      const pillW = 290;
+      drawRoundedRect(rx + rw - 38 - pillW, card1Y + 10, pillW, 28, 7, violated ? '#dc2626' : '#059669', null);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 12px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(
+        violated ? 'VIOLATED — NON-CLASSICAL LIGHT!' : 'SATISFIED — CLASSICAL WAVE REGIME',
+        rx + rw - 38 - pillW / 2,
+        card1Y + 28
+      );
+
+      // Inequality Formula
+      ctx.fillStyle = '#1e293b';
+      ctx.font = '700 19px JetBrains Mono, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('R₁₂ − R₁₂,acc  ≤  ½ [ (R₁₁ − R₁₁,acc) + (R₂₂ − R₂₂,acc) ]', rx + rw / 2, card1Y + 68);
+
+      // Evaluated Numerical Substitution
+      ctx.font = '700 18px JetBrains Mono, monospace';
+      ctx.fillStyle = violated ? '#b91c1c' : '#047857';
+      const lhsStr = `${net12.toFixed(2)} s⁻¹`;
+      const rhsStr = `${rhs.toFixed(3)} s⁻¹`;
+      const signStr = violated ? '  >  ' : '  ≤  ';
+      ctx.fillText(`${lhsStr}${signStr}${rhsStr}   (${violated ? '580σ violation!' : 'classical bound holds'})`, rx + rw / 2, card1Y + 102);
+
+      // Pedagogical explanation text
+      ctx.fillStyle = '#334155';
+      ctx.font = '500 13px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      const expLine1 = isQuantum
+        ? '• Quantum SPDC emits simultaneous twin photon pairs (high R₁₂), while each individual arm carries a single-photon'
+        : '• Classical correlated wave pulses split simultaneously at the 50/50 BS into BOTH D₁ and D₂ detectors,';
+      const expLine2 = isQuantum
+        ? '  Fock state |1⟩ that cannot split at the beam splitter (R₁₁ ≈ R₁₁,acc and R₂₂ ≈ R₂₂,acc ⇒ RHS ≈ 0).'
+        : '  producing large self-coincidence rates R₁₁ and R₂₂ that satisfy the classical bound.';
+      ctx.fillText(expLine1, rx + 38, card1Y + 135);
+      ctx.fillText(expLine2, rx + 38, card1Y + 155);
+
+      // Section 2: Table 1 Measured Coincidence Rates (Zou, Wang & Mandel 1991)
+      const card2Y = card1Y + 194;
+      drawRoundedRect(rx + 20, card2Y, rw - 40, 175, 12, '#f8fafc', '#cbd5e1', 1.2);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '700 14.5px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(
+        isQuantum
+          ? '2. Table 1: Experimental Coincidence Rates (s⁻¹) — Zou, Wang & Mandel (1991)'
+          : '2. Simulated Classical Wave Coincidence Rates (s⁻¹) — Correlated Pulses',
+        rx + 38, card2Y + 26
+      );
+
+      // Table Grid
+      const tx = rx + 38, ty = card2Y + 42, tw = rw - 76, th = 114;
+      drawRoundedRect(tx, ty, tw, th, 8, '#ffffff', '#cbd5e1', 1);
+
+      // Header row
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fillRect(tx + 1, ty + 1, tw - 2, 32);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.beginPath();
+      ctx.moveTo(tx, ty + 33); ctx.lineTo(tx + tw, ty + 33);
+      ctx.moveTo(tx, ty + 73); ctx.lineTo(tx + tw, ty + 73);
+      ctx.stroke();
+
+      const cols = [tx + 125, tx + 370, tx + 615];
+      const headers = ['Cross-Coincidence (Arm 1 & 2)', 'Signal Self-Coinc. (BS in Signal)', 'Idler Self-Coinc. (BS in Idler)'];
+      ctx.fillStyle = '#475569';
+      ctx.font = '700 12px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      headers.forEach((h, idx) => ctx.fillText(h, cols[idx], ty + 21));
+
+      // Row 1: Total rates R12, R11, R22
+      const row1Vals = isQuantum
+        ? [
+            `R₁₂ = 118.02 ± 0.45`,
+            `R₁₁ = 0.382 ± 0.025`,
+            `R₂₂ = 0.385 ± 0.025`
+          ]
+        : [
+            `R₁₂ = 118.02 ± 0.45`,
+            `R₁₁ = 118.40 ± 0.45`,
+            `R₂₂ = 118.40 ± 0.45`
+          ];
+      const row2Vals = isQuantum
+        ? [
+            `R₁₂,acc = 1.77 ± 0.05`,
+            `R₁₁,acc = 0.388 ± 0.025`,
+            `R₂₂,acc = 0.400 ± 0.025`
+          ]
+        : [
+            `R₁₂,acc = 1.77 ± 0.05`,
+            `R₁₁,acc = 0.39 ± 0.03`,
+            `R₂₂,acc = 0.40 ± 0.03`
+          ];
+
+      // Highlight active mode column
+      const activeColIdx = state.mode === 'R12' ? 0 : state.mode === 'R11' ? 1 : 2;
+      const colW = tw / 3;
+      ctx.fillStyle = 'rgba(79, 70, 229, 0.08)';
+      ctx.fillRect(tx + activeColIdx * colW + 1, ty + 34, colW - 2, th - 35);
+
+      ctx.font = '700 13.5px JetBrains Mono, monospace';
+      row1Vals.forEach((txt, idx) => {
+        ctx.fillStyle = idx === activeColIdx ? '#312e81' : '#0f172a';
+        ctx.fillText(txt, cols[idx], ty + 58);
+      });
+
+      ctx.font = '600 13px JetBrains Mono, monospace';
+      row2Vals.forEach((txt, idx) => {
+        ctx.fillStyle = '#64748b';
+        ctx.fillText(txt, cols[idx], ty + 98);
+      });
+
+      // Section 3: Visual Bar Comparison (LHS vs RHS & Individual Net Rates)
+      const card3Y = card2Y + 190;
+      drawRoundedRect(rx + 20, card3Y, rw - 40, 282, 12, '#ffffff', '#cbd5e1', 1.2);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '700 14.5px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('3. Net Coincidence Rate Comparison (Background-Subtracted R − R_acc)', rx + 38, card3Y + 26);
+
+      // Bar Chart Area
+      const bx = rx + 65, by = card3Y + 52, bw = rw - 110, bh = 165;
+      const maxVal = 135; // s^-1 scale
+
+      // Horizontal grid lines
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      ctx.font = '600 11px JetBrains Mono, monospace';
+      ctx.fillStyle = '#64748b';
+      ctx.textAlign = 'right';
+      [0, 30, 60, 90, 120].forEach(v => {
+        const yPos = by + bh - (v / maxVal) * bh;
+        ctx.beginPath();
+        ctx.moveTo(bx, yPos);
+        ctx.lineTo(bx + bw, yPos);
+        ctx.stroke();
+        ctx.fillText(v.toString(), bx - 10, yPos + 4);
+      });
+
+      // Bars: [Net R12 (LHS), Net R11, Net R22, Classical Bound RHS = 1/2(Net R11 + Net R22)]
+      const bars = [
+        { label: 'Net R₁₂ (LHS)', sub: 'Cross-Coinc.', val: Math.max(0, net12), color: '#4f46e5' },
+        { label: 'Net R₁₁', sub: 'Signal Self', val: Math.max(0, net11), color: '#059669' },
+        { label: 'Net R₂₂', sub: 'Idler Self', val: Math.max(0, net22), color: '#d97706' },
+        { label: '½(Net R₁₁+R₂₂)', sub: 'Classical Bound', val: Math.max(0, rhs), color: violated ? '#dc2626' : '#0d9488' }
+      ];
+
+      const barSlot = bw / bars.length;
+      const barW = 86;
+
+      bars.forEach((b, i) => {
+        const centerX = bx + barSlot * (i + 0.5);
+        const hBar = Math.max(3, (b.val / maxVal) * bh);
+        const topY = by + bh - hBar;
+
+        drawRoundedRect(centerX - barW / 2, topY, barW, hBar, [6, 6, 0, 0], b.color, null);
+
+        // Value label above bar
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '700 12.5px JetBrains Mono, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${b.val.toFixed(2)} s⁻¹`, centerX, topY - 7);
+
+        // X-axis label
+        ctx.fillStyle = '#1e293b';
+        ctx.font = '700 12px Inter, sans-serif';
+        ctx.fillText(b.label, centerX, by + bh + 18);
+        ctx.fillStyle = '#64748b';
+        ctx.font = '500 11px Inter, sans-serif';
+        ctx.fillText(b.sub, centerX, by + bh + 33);
+      });
+
+      // Dashed classical threshold line across chart at RHS level
+      const boundY = by + bh - (Math.max(0, rhs) / maxVal) * bh;
+      ctx.save();
+      ctx.setLineDash([6, 5]);
+      ctx.strokeStyle = violated ? '#dc2626' : '#0d9488';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(bx, boundY);
+      ctx.lineTo(bx + bw, boundY);
+      ctx.stroke();
+      ctx.restore();
+
+      // Bottom Live Session Event Tally Strip
+      const tallyY = card3Y + 258;
+      ctx.fillStyle = '#475569';
+      ctx.font = '600 12px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(
+        `Live Session Events — R₁₂ Coinc: ${state.counts.R12.coinc}/${state.counts.R12.trials}   |   R₁₁ Coinc: ${state.counts.R11.coinc}/${state.counts.R11.trials}   |   R₂₂ Coinc: ${state.counts.R22.coinc}/${state.counts.R22.trials}`,
+        rx + rw / 2,
+        tallyY
+      );
+    }
+
+    // Main Animation Loop
+    let lastTimestamp = 0;
+    function animate(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
+      lastTimestamp = timestamp;
+
+      updateSimulation(dt);
+
+      // Apply uniform logical 1600x900 scale transform
+      ctx.save();
+      const scaleX = canvas.width / LOGICAL_W;
+      const scaleY = canvas.height / LOGICAL_H;
+      ctx.scale(scaleX, scaleY);
+
+      // Clear stage background
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+      drawOpticalSchematic();
+      drawAnalysisPanel();
+
+      ctx.restore();
+      requestAnimationFrame(animate);
+    }
+
+    window.onload = function () {
+      updateControlStyles();
+      spawnEmissionEvent(false);
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>

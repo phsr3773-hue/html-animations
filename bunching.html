@@ -1,0 +1,1631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quantum Light Statistics: Photon Bunching vs. Anti-Bunching (Temporal & Spatial)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #0f172a;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    /* Strict 16:9 Presentation Stage for PowerPoint / Fullscreen Chrome (F11) */
+    #stage-wrapper {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.5vmin;
+    }
+    #stage-16-9 {
+      position: relative;
+      width: min(100vw, calc(100vh * 16 / 9));
+      height: min(100vh, calc(100vw * 9 / 16));
+      aspect-ratio: 16 / 9;
+      background: #ffffff;
+      border-radius: 14px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    #canvas-area {
+      position: relative;
+      flex: 1 1 auto;
+      width: 100%;
+      min-height: 0;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 7px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #f59e0b 0%, #6366f1 50%, #10b981 100%);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #0f172a;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.45);
+      margin-top: -5.5px;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.14);
+    }
+    input[type="range"]::-moz-range-track {
+      height: 7px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #f59e0b 0%, #6366f1 50%, #10b981 100%);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #0f172a;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.45);
+    }
+  </style>
+</head>
+<body>
+  <div id="stage-wrapper">
+    <div id="stage-16-9">
+      <!-- Top Header Bar with Domain Tabs & Live g^(2)(0) Readouts -->
+      <div class="bg-slate-50 border-b border-slate-200 px-6 py-2 flex items-center justify-between gap-4 shrink-0">
+        <div>
+          <h1 class="text-slate-900 font-extrabold text-[21px] leading-tight tracking-tight">
+            Quantum Light Statistics: Photon Bunching vs. Anti-Bunching
+          </h1>
+          <p class="text-slate-600 text-[12.5px] font-medium">
+            Comparing <span class="text-amber-600 font-bold">Thermal / Chaotic (g<sup>(2)</sup> &gt; 1)</span>,
+            <span class="text-indigo-600 font-bold">Coherent Laser (g<sup>(2)</sup> = 1)</span>, and
+            <span class="text-emerald-600 font-bold">Single-Emitter / Quantum Light (g<sup>(2)</sup> &lt; 1)</span>
+          </p>
+        </div>
+
+        <!-- Domain Switcher Tabs -->
+        <div class="flex items-center gap-2 bg-slate-200/80 p-1 rounded-xl border border-slate-300">
+          <button id="tabTemporal" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition bg-slate-900 text-white shadow">
+            1. Temporal Domain: g<sup>(2)</sup>(τ)
+          </button>
+          <button id="tabSpatial" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition text-slate-700 hover:bg-white/70">
+            2. Transverse Spatial Domain: g<sup>(2)</sup>(Δx)
+          </button>
+        </div>
+
+        <!-- Live g^(2)(0) Summary Pill -->
+        <div class="flex items-center gap-3 bg-white border border-slate-200 rounded-xl px-3.5 py-1 shadow-sm">
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Thermal g<sup>(2)</sup>(0)</div>
+            <div id="readoutThermalG2" class="mono text-sm font-extrabold text-amber-600">2.00</div>
+          </div>
+          <div class="h-6 w-px bg-slate-200"></div>
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Quantum g<sup>(2)</sup>(0)</div>
+            <div id="readoutQuantumG2" class="mono text-sm font-extrabold text-emerald-600">0.00</div>
+          </div>
+          <div class="h-6 w-px bg-slate-200"></div>
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Classical Bound</div>
+            <div class="mono text-sm font-bold text-indigo-600">1.00</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main 16:9 Canvas Stage (1600x764 logical space) -->
+      <div id="canvas-area">
+        <canvas id="mainCanvas"></canvas>
+      </div>
+
+      <!-- Bottom Interactive Lecture Control Bar -->
+      <div class="bg-slate-900 text-slate-100 px-5 py-2 border-t border-slate-700/80 flex items-center justify-between gap-3 shrink-0">
+        <!-- Sliders -->
+        <div class="flex items-center gap-4">
+          <div class="flex flex-col w-[195px]">
+            <div class="flex justify-between items-center text-[11px] font-semibold mb-0.5">
+              <span id="driveSliderTitle" class="text-slate-300">Emission / Rabi Drive</span>
+              <span id="driveSliderVal" class="mono text-emerald-400 font-bold">1.0×</span>
+            </div>
+            <input id="driveSlider" type="range" min="0.4" max="2.6" step="0.1" value="1.0" aria-label="Emission or Rabi Drive Strength" />
+          </div>
+
+          <div class="flex flex-col w-[205px]">
+            <div class="flex justify-between items-center text-[11px] font-semibold mb-0.5">
+              <span id="cohSliderTitle" class="text-slate-300">Coherence Time (τ<sub>c</sub>)</span>
+              <span id="cohSliderVal" class="mono text-amber-300 font-bold">1.00 ns</span>
+            </div>
+            <input id="cohSlider" type="range" min="0.35" max="2.00" step="0.05" value="1.00" aria-label="Coherence Scale" />
+          </div>
+        </div>
+
+        <!-- Physics Toggles -->
+        <div class="flex items-center gap-2">
+          <button id="btnCoherentRef" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-indigo-400/60 bg-indigo-950/80 text-indigo-200 hover:bg-indigo-900 transition">
+            Coherent Ref g<sup>(2)</sup>=1: ON
+          </button>
+          <button id="btnRabiOsc" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-emerald-500/50 bg-slate-800 text-emerald-300 hover:bg-slate-700 transition">
+            Strong Rabi Oscillations: OFF
+          </button>
+          <button id="btnPrefill" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-slate-600 bg-slate-800 text-slate-200 hover:bg-slate-700 transition">
+            +2000 Counts
+          </button>
+        </div>
+
+        <!-- Playback & Reset Controls -->
+        <div class="flex items-center gap-2">
+          <button id="btnReset" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
+            Reset Histograms
+          </button>
+          <button id="btnStep" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
+            Step +dt
+          </button>
+          <button id="btnPlayPause" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow transition flex items-center gap-1.5">
+            <span id="playIcon">❚❚</span>
+            <span id="playText">Pause</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Quantum Light Statistics: Photon Bunching vs. Photon Anti-Bunching
+     * Temporal Domain g^(2)(tau) & Transverse Spatial Domain g^(2)(Delta x)
+     *
+     * Logical Coordinate Space inside Canvas: 1600 x 764 (total 1600 x 900 with header & footer).
+     *
+     * Physics Models:
+     * 1. TEMPORAL DOMAIN g^(2)(tau):
+     *    - Thermal / Chaotic Light (Siegert relation):
+     *        g^(2)_th(tau) = 1 + |g^(1)(tau)|^2 = 1 + exp(-2 * |tau| / tau_c)
+     *      Intensity fluctuates chaotically (exponential intensity distribution), producing clumps ("bunches")
+     *      of photons followed by quiet gaps. At tau = 0, g^(2)_th(0) = 2 > 1.
+     *    - Coherent Laser Light (Poissonian):
+     *        g^(2)_coh(tau) = 1
+     *      Independent random photon arrivals with constant mean intensity.
+     *    - Single-Atom / Two-Level Quantum Emitter:
+     *        * Weak/moderate drive: g^(2)_atom(tau) = 1 - exp(-|tau| / tau_rec)
+     *        * Strong coherent Rabi drive (Omega > gamma): damped Rabi oscillations with dip at tau = 0:
+     *          g^(2)_atom(tau) = 1 - exp(-gamma * |tau|) * [ cos(Omega_R * |tau|) + (gamma / Omega_R) * sin(Omega_R * |tau|) ]
+     *      Because emitting a photon collapses the atom to |g>, it cannot emit two photons simultaneously:
+     *      g^(2)_atom(0) = 0 < 1 (strictly non-classical anti-bunching).
+     *
+     * 2. TRANSVERSE SPATIAL DOMAIN g^(2)(Delta x):
+     *    - Spatially Incoherent / Multi-Mode Thermal Speckle Field:
+     *        g^(2)_th(Delta x) = 1 + exp(-(Delta x / l_c)^2)
+     *      Random interference of many transverse spatial modes creates bright speckles of width ~ l_c;
+     *      two detectors separated by |x1 - x2| < l_c preferentially click together: g^(2)(0) = 2 > 1.
+     *    - Spatially Anti-Bunched Quantum Field (e.g. Rydberg blockade / single-emitter array / sub-Poissonian Fock mode):
+     *        g^(2)_q(Delta x) = 1 - exp(-(Delta x / l_c)^2)
+     *      Quantum blockade / single-photon spatial exclusion prevents two photons from occupying the same
+     *      transverse region |x1 - x2| < l_c simultaneously: g^(2)(0) = 0 < 1.
+     */
+
+    const canvas = document.getElementById('mainCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const LOGICAL_W = 1600;
+    const LOGICAL_H = 764;
+
+    // Histogram configuration
+    const NUM_BINS = 51; // Symmetric bins from -tau_max to +tau_max (center bin index 25 is tau = 0)
+    const CENTER_BIN = Math.floor(NUM_BINS / 2);
+
+    const state = {
+      domain: 'TEMPORAL',      // 'TEMPORAL' | 'SPATIAL'
+      driveStrength: 1.0,      // Emission rate / Rabi drive multiplier (0.4 to 2.6)
+      coherenceScale: 1.0,     // tau_c (ns) in Temporal, l_c (mm) in Spatial (0.35 to 2.00)
+      showCoherentRef: true,   // Show g^(2) = 1 coherent laser reference line & optional stream
+      strongRabi: false,       // Toggle damped Rabi oscillations in single-atom g^(2)(tau)
+      isPlaying: true,
+      time: 0,
+
+      // Temporal simulation state
+      thermalIntensity: 1.0,   // Ornstein-Uhlenbeck / chaotic speckle intensity I(t)
+      thermalRe: 0.7,
+      thermalIm: 0.7,
+      thermalPhotons: [],      // Photons moving in Top HBT setup
+      thermalD1Flash: 0,
+      thermalD2Flash: 0,
+      thermalClicks: [],       // Recent click timestamps { t, det: 1|2 }
+
+      // Two-level single-atom state
+      atomExcitedPop: 0.0,     // |e> population [0, 1]
+      atomPhase: 0.0,
+      atomCooldown: 0.0,       // Dead/re-excitation recovery timer after emission
+      atomPhotons: [],         // Photons moving in Bottom HBT setup
+      atomD1Flash: 0,
+      atomD2Flash: 0,
+      atomClicks: [],          // Recent click timestamps { t, det: 1|2 }
+
+      // Temporal g^(2)(tau) histograms
+      histTempThermal: new Float64Array(NUM_BINS),
+      histTempQuantum: new Float64Array(NUM_BINS),
+      tempSamplesThermal: 0,
+      tempSamplesQuantum: 0,
+
+      // Transverse spatial simulation state
+      spatialWavePhase: 0,
+      spatialSpeckleField: new Float32Array(64), // Instantaneous chaotic transverse intensity I(x)
+      spatialQuantumPositions: [],             // Current anti-bunched photon transverse positions x in [-1, 1]
+      spatialThermalPhotons: [],               // Falling photons onto top transverse detector array
+      spatialQuantumPhotons: [],               // Falling photons onto bottom transverse detector array
+      spatialFlashBinsTop: new Float32Array(32),
+      spatialFlashBinsBot: new Float32Array(32),
+
+      // Spatial g^(2)(Delta x) histograms
+      histSpatThermal: new Float64Array(NUM_BINS),
+      histSpatQuantum: new Float64Array(NUM_BINS),
+      spatSamplesThermal: 0,
+      spatSamplesQuantum: 0
+    };
+
+    // UI DOM references
+    const tabTemporal = document.getElementById('tabTemporal');
+    const tabSpatial = document.getElementById('tabSpatial');
+    const readoutThermalG2 = document.getElementById('readoutThermalG2');
+    const readoutQuantumG2 = document.getElementById('readoutQuantumG2');
+
+    const driveSliderTitle = document.getElementById('driveSliderTitle');
+    const driveSliderVal = document.getElementById('driveSliderVal');
+    const driveSlider = document.getElementById('driveSlider');
+
+    const cohSliderTitle = document.getElementById('cohSliderTitle');
+    const cohSliderVal = document.getElementById('cohSliderVal');
+    const cohSlider = document.getElementById('cohSlider');
+
+    const btnCoherentRef = document.getElementById('btnCoherentRef');
+    const btnRabiOsc = document.getElementById('btnRabiOsc');
+    const btnPrefill = document.getElementById('btnPrefill');
+    const btnReset = document.getElementById('btnReset');
+    const btnStep = document.getElementById('btnStep');
+    const btnPlayPause = document.getElementById('btnPlayPause');
+    const playIcon = document.getElementById('playIcon');
+    const playText = document.getElementById('playText');
+
+    // High-DPI responsive canvas resize
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // Theoretical g^(2) functions for analytical curves & Monte Carlo coincidence sampling
+    function theoreticalTemporalThermal(tau) {
+      const tauC = state.coherenceScale;
+      return 1.0 + Math.exp((-2.0 * Math.abs(tau)) / tauC);
+    }
+
+    function theoreticalTemporalQuantum(tau) {
+      const absTau = Math.abs(tau);
+      // Effective recovery rate scales with coherenceScale & driveStrength
+      const gamma = 1.15 / state.coherenceScale;
+      if (!state.strongRabi) {
+        return 1.0 - Math.exp(-gamma * absTau);
+      } else {
+        const omegaR = 4.6 * Math.sqrt(state.driveStrength);
+        const damped = Math.exp(-0.75 * gamma * absTau) *
+          (Math.cos(omegaR * absTau) + (0.75 * gamma / omegaR) * Math.sin(omegaR * absTau));
+        return Math.max(0, 1.0 - damped);
+      }
+    }
+
+    function theoreticalSpatialThermal(dx) {
+      const lc = state.coherenceScale * 0.42;
+      return 1.0 + Math.exp(-Math.pow(dx / lc, 2));
+    }
+
+    function theoreticalSpatialQuantum(dx) {
+      const lc = state.coherenceScale * 0.42;
+      return 1.0 - Math.exp(-Math.pow(dx / lc, 2));
+    }
+
+    // Deposit stochastic coincidence samples into the histograms so curves build smoothly in real time
+    function sampleTemporalCoincidences(count = 12) {
+      const tauMax = 3.2; // ns
+      for (let k = 0; k < count; k++) {
+        // Thermal sample
+        const binTh = Math.floor(Math.random() * NUM_BINS);
+        const tauTh = ((binTh - CENTER_BIN) / CENTER_BIN) * tauMax;
+        const pTh = theoreticalTemporalThermal(tauTh) / 2.2;
+        if (Math.random() < pTh) {
+          state.histTempThermal[binTh] += 1;
+          state.tempSamplesThermal += 1;
+        }
+
+        // Quantum single-emitter sample
+        const binQ = Math.floor(Math.random() * NUM_BINS);
+        const tauQ = ((binQ - CENTER_BIN) / CENTER_BIN) * tauMax;
+        const pQ = theoreticalTemporalQuantum(tauQ) / 2.2;
+        if (Math.random() < pQ) {
+          state.histTempQuantum[binQ] += 1;
+          state.tempSamplesQuantum += 1;
+        }
+      }
+    }
+
+    function sampleSpatialCoincidences(count = 12) {
+      const dxMax = 1.5; // mm
+      for (let k = 0; k < count; k++) {
+        // Spatial Thermal sample
+        const binTh = Math.floor(Math.random() * NUM_BINS);
+        const dxTh = ((binTh - CENTER_BIN) / CENTER_BIN) * dxMax;
+        const pTh = theoreticalSpatialThermal(dxTh) / 2.2;
+        if (Math.random() < pTh) {
+          state.histSpatThermal[binTh] += 1;
+          state.spatSamplesThermal += 1;
+        }
+
+        // Spatial Anti-Bunched sample
+        const binQ = Math.floor(Math.random() * NUM_BINS);
+        const dxQ = ((binQ - CENTER_BIN) / CENTER_BIN) * dxMax;
+        const pQ = theoreticalSpatialQuantum(dxQ) / 2.2;
+        if (Math.random() < pQ) {
+          state.histSpatQuantum[binQ] += 1;
+          state.spatSamplesQuantum += 1;
+        }
+      }
+    }
+
+    function resetHistograms(prefillAmount = 260) {
+      state.histTempThermal.fill(0);
+      state.histTempQuantum.fill(0);
+      state.tempSamplesThermal = 0;
+      state.tempSamplesQuantum = 0;
+
+      state.histSpatThermal.fill(0);
+      state.histSpatQuantum.fill(0);
+      state.spatSamplesThermal = 0;
+      state.spatSamplesQuantum = 0;
+
+      if (prefillAmount > 0) {
+        sampleTemporalCoincidences(prefillAmount);
+        sampleSpatialCoincidences(prefillAmount);
+      }
+    }
+
+    // Normalize histogram bin values so flat baseline corresponds to g^(2) = 1.0
+    function getNormalizedBinValue(histArray, binIdx, isTemporal, isThermal) {
+      // Compare against outer baseline bins (near edges of window where |tau| >> tau_c)
+      let edgeSum = 0;
+      let edgeCount = 0;
+      for (let i = 0; i < 6; i++) {
+        edgeSum += histArray[i] + histArray[NUM_BINS - 1 - i];
+        edgeCount += 2;
+      }
+      const baseline = edgeSum / Math.max(1, edgeCount);
+      if (baseline < 1.5) {
+        // Fall back smoothly to theoretical value before enough edge counts accumulate
+        if (isTemporal) {
+          const tau = ((binIdx - CENTER_BIN) / CENTER_BIN) * 3.2;
+          return isThermal ? theoreticalTemporalThermal(tau) : theoreticalTemporalQuantum(tau);
+        } else {
+          const dx = ((binIdx - CENTER_BIN) / CENTER_BIN) * 1.5;
+          return isThermal ? theoreticalSpatialThermal(dx) : theoreticalSpatialQuantum(dx);
+        }
+      }
+      return histArray[binIdx] / baseline;
+    }
+
+    // UI Event Handlers
+    function syncDomainUI() {
+      const isTemp = state.domain === 'TEMPORAL';
+      if (isTemp) {
+        tabTemporal.className = 'px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition bg-slate-900 text-white shadow';
+        tabSpatial.className = 'px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition text-slate-700 hover:bg-white/70';
+        driveSliderTitle.textContent = 'Emission / Rabi Drive';
+        cohSliderTitle.innerHTML = 'Coherence Time (τ<sub>c</sub>)';
+        cohSliderVal.textContent = `${state.coherenceScale.toFixed(2)} ns`;
+        btnRabiOsc.classList.remove('opacity-40', 'pointer-events-none');
+      } else {
+        tabSpatial.className = 'px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition bg-slate-900 text-white shadow';
+        tabTemporal.className = 'px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition text-slate-700 hover:bg-white/70';
+        driveSliderTitle.textContent = 'Photon Flux Density';
+        cohSliderTitle.innerHTML = 'Transverse Coherence (l<sub>c</sub>)';
+        cohSliderVal.textContent = `${(state.coherenceScale * 0.42).toFixed(2)} mm`;
+        btnRabiOsc.classList.add('opacity-40', 'pointer-events-none');
+      }
+    }
+
+    tabTemporal.addEventListener('click', () => {
+      state.domain = 'TEMPORAL';
+      syncDomainUI();
+    });
+
+    tabSpatial.addEventListener('click', () => {
+      state.domain = 'SPATIAL';
+      syncDomainUI();
+    });
+
+    driveSlider.addEventListener('input', (e) => {
+      state.driveStrength = parseFloat(e.target.value);
+      driveSliderVal.textContent = `${state.driveStrength.toFixed(1)}×`;
+    });
+
+    cohSlider.addEventListener('input', (e) => {
+      state.coherenceScale = parseFloat(e.target.value);
+      if (state.domain === 'TEMPORAL') {
+        cohSliderVal.textContent = `${state.coherenceScale.toFixed(2)} ns`;
+      } else {
+        cohSliderVal.textContent = `${(state.coherenceScale * 0.42).toFixed(2)} mm`;
+      }
+      resetHistograms(240);
+    });
+
+    btnCoherentRef.addEventListener('click', () => {
+      state.showCoherentRef = !state.showCoherentRef;
+      btnCoherentRef.innerHTML = `Coherent Ref g<sup>(2)</sup>=1: ${state.showCoherentRef ? 'ON' : 'OFF'}`;
+      btnCoherentRef.classList.toggle('bg-indigo-950/80', state.showCoherentRef);
+      btnCoherentRef.classList.toggle('bg-slate-800', !state.showCoherentRef);
+    });
+
+    btnRabiOsc.addEventListener('click', () => {
+      state.strongRabi = !state.strongRabi;
+      btnRabiOsc.textContent = `Strong Rabi Oscillations: ${state.strongRabi ? 'ON' : 'OFF'}`;
+      btnRabiOsc.classList.toggle('bg-emerald-900', state.strongRabi);
+      btnRabiOsc.classList.toggle('bg-slate-800', !state.strongRabi);
+      resetHistograms(240);
+    });
+
+    btnPrefill.addEventListener('click', () => {
+      if (state.domain === 'TEMPORAL') {
+        sampleTemporalCoincidences(1000);
+      } else {
+        sampleSpatialCoincidences(1000);
+      }
+    });
+
+    btnReset.addEventListener('click', () => {
+      resetHistograms(0);
+    });
+
+    btnPlayPause.addEventListener('click', () => {
+      state.isPlaying = !state.isPlaying;
+      playIcon.textContent = state.isPlaying ? '❚❚' : '▶';
+      playText.textContent = state.isPlaying ? 'Pause' : 'Resume';
+    });
+
+    btnStep.addEventListener('click', () => {
+      state.isPlaying = false;
+      playIcon.textContent = '▶';
+      playText.textContent = 'Resume';
+      stepPhysics(0.06);
+    });
+
+    // Helper: Rounded Rectangle
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    // Physics Step Function (handles both Temporal and Spatial simulations)
+    function stepPhysics(dt) {
+      state.time += dt;
+
+      // 1. TEMPORAL DOMAIN SIMULATION
+      // Chaotic thermal light intensity fluctuation (Ornstein-Uhlenbeck complex field -> exponential I = |E|^2)
+      const tauC = state.coherenceScale;
+      const decay = Math.exp(-dt / (tauC * 0.45));
+      const sigma = Math.sqrt(1 - decay * decay) * 0.72;
+      const randn1 = (Math.random() + Math.random() + Math.random() - 1.5) * 1.15;
+      const randn2 = (Math.random() + Math.random() + Math.random() - 1.5) * 1.15;
+      state.thermalRe = state.thermalRe * decay + sigma * randn1;
+      state.thermalIm = state.thermalIm * decay + sigma * randn2;
+      state.thermalIntensity = Math.min(4.2, state.thermalRe * state.thermalRe + state.thermalIm * state.thermalIm);
+
+      // Spawn bunched thermal photons proportional to instantaneous I(t)
+      const thProb = state.thermalIntensity * state.driveStrength * 4.2 * dt;
+      if (Math.random() < thProb) {
+        // Occasionally spawn tight multi-photon bunches during high intensity spikes!
+        const bunchSize = state.thermalIntensity > 1.65 ? (Math.random() < 0.65 ? 2 : 3) : 1;
+        for (let b = 0; b < bunchSize; b++) {
+          state.thermalPhotons.push({
+            x: 215 - b * 11,
+            y: 222 + (Math.random() - 0.5) * 8,
+            speed: 340,
+            split: false,
+            branch: Math.random() < 0.5 ? 'D1' : 'D2', // 50:50 Beam Splitter
+            done: false
+          });
+        }
+      }
+
+      // Advance thermal photons through 50:50 Beam Splitter (at x = 515, y = 222)
+      for (let i = state.thermalPhotons.length - 1; i >= 0; i--) {
+        const p = state.thermalPhotons[i];
+        if (!p.split) {
+          p.x += p.speed * dt;
+          if (p.x >= 515) {
+            p.split = true;
+            p.x = 515;
+          }
+        } else {
+          if (p.branch === 'D1') {
+            p.x += p.speed * dt;
+            if (p.x >= 685) {
+              state.thermalD1Flash = 1.0;
+              state.thermalClicks.push({ t: state.time, det: 1 });
+              p.done = true;
+            }
+          } else {
+            p.y += p.speed * dt;
+            if (p.y >= 332) {
+              state.thermalD2Flash = 1.0;
+              state.thermalClicks.push({ t: state.time, det: 2 });
+              p.done = true;
+            }
+          }
+        }
+        if (p.done) state.thermalPhotons.splice(i, 1);
+      }
+
+      // Single-Atom Two-Level Cycle (|g> <-> |e>) for Anti-Bunched Emission
+      if (state.atomCooldown > 0) {
+        state.atomCooldown = Math.max(0, state.atomCooldown - dt * state.driveStrength);
+        state.atomExcitedPop = 0;
+      } else {
+        // Laser Rabi pumping excites |g> -> |e>
+        const pumpSpeed = (1.65 * state.driveStrength) / Math.sqrt(state.coherenceScale);
+        state.atomExcitedPop = Math.min(1.0, state.atomExcitedPop + pumpSpeed * dt);
+        // Once excited, spontaneous emission occurs with probability growing near |e> = 1
+        if (state.atomExcitedPop > 0.78 && Math.random() < 4.5 * dt * state.driveStrength) {
+          // Emit strictly ONE single photon and collapse atom back to |g>!
+          state.atomExcitedPop = 0.0;
+          state.atomCooldown = 0.34 * state.coherenceScale;
+          state.atomPhotons.push({
+            x: 215,
+            y: 562,
+            speed: 340,
+            split: false,
+            branch: Math.random() < 0.5 ? 'D1' : 'D2',
+            done: false
+          });
+        }
+      }
+
+      // Advance single-atom photons through 50:50 Beam Splitter (at x = 515, y = 562)
+      for (let i = state.atomPhotons.length - 1; i >= 0; i--) {
+        const p = state.atomPhotons[i];
+        if (!p.split) {
+          p.x += p.speed * dt;
+          if (p.x >= 515) {
+            p.split = true;
+            p.x = 515;
+          }
+        } else {
+          if (p.branch === 'D1') {
+            p.x += p.speed * dt;
+            if (p.x >= 685) {
+              state.atomD1Flash = 1.0;
+              state.atomClicks.push({ t: state.time, det: 1 });
+              p.done = true;
+            }
+          } else {
+            p.y += p.speed * dt;
+            if (p.y >= 672) {
+              state.atomD2Flash = 1.0;
+              state.atomClicks.push({ t: state.time, det: 2 });
+              p.done = true;
+            }
+          }
+        }
+        if (p.done) state.atomPhotons.splice(i, 1);
+      }
+
+      // Trim click histories to last 3.2 seconds
+      state.thermalClicks = state.thermalClicks.filter(c => state.time - c.t <= 3.2);
+      state.atomClicks = state.atomClicks.filter(c => state.time - c.t <= 3.2);
+
+      // 2. TRANSVERSE SPATIAL DOMAIN SIMULATION
+      state.spatialWavePhase += dt * 2.1;
+      const numGrid = state.spatialSpeckleField.length;
+      const kSpeckle = 7.5 / state.coherenceScale;
+      for (let i = 0; i < numGrid; i++) {
+        const u = -1 + (2 * i) / (numGrid - 1);
+        // Superposition of drifting transverse plane waves -> dynamic spatial speckle I(x)
+        const eRe =
+          Math.cos(kSpeckle * u + state.spatialWavePhase * 1.1) +
+          0.85 * Math.cos(kSpeckle * 1.43 * u - state.spatialWavePhase * 0.8 + 1.2) +
+          0.75 * Math.cos(kSpeckle * 0.67 * u + state.spatialWavePhase * 1.5 + 2.4);
+        const eIm =
+          Math.sin(kSpeckle * u + state.spatialWavePhase * 1.1) +
+          0.85 * Math.sin(kSpeckle * 1.43 * u - state.spatialWavePhase * 0.8 + 1.2) +
+          0.75 * Math.sin(kSpeckle * 0.67 * u + state.spatialWavePhase * 1.5 + 2.4);
+        state.spatialSpeckleField[i] = Math.min(3.5, (eRe * eRe + eIm * eIm) / 2.6);
+      }
+
+      // Spawn Spatial Thermal Photons (clustered in bright speckle lobes)
+      if (Math.random() < 5.5 * dt * state.driveStrength) {
+        // Rejection sampling from spatialSpeckleField
+        for (let tries = 0; tries < 8; tries++) {
+          const idx = Math.floor(Math.random() * numGrid);
+          if (Math.random() < state.spatialSpeckleField[idx] / 3.2) {
+            const u = -1 + (2 * idx) / (numGrid - 1);
+            // Spawn a spatial bunch of 1-3 photons within coherence width l_c
+            const cluster = Math.random() < 0.6 ? 2 : 1;
+            for (let c = 0; c < cluster; c++) {
+              const jitter = (Math.random() - 0.5) * 0.14 * state.coherenceScale;
+              const uPos = Math.max(-0.95, Math.min(0.95, u + jitter));
+              state.spatialThermalPhotons.push({
+                u: uPos,
+                progress: 0,
+                speed: 1.55
+              });
+            }
+            break;
+          }
+        }
+      }
+
+      // Spawn Spatial Anti-Bunched Photons (mutually repelling transverse exclusion zone ~ l_c)
+      if (Math.random() < 4.8 * dt * state.driveStrength) {
+        const minSep = 0.36 * state.coherenceScale;
+        const candidateU = (Math.random() * 2 - 1) * 0.92;
+        const tooClose = state.spatialQuantumPhotons.some(
+          p => p.progress < 0.75 && Math.abs(p.u - candidateU) < minSep
+        );
+        if (!tooClose) {
+          state.spatialQuantumPhotons.push({
+            u: candidateU,
+            progress: 0,
+            speed: 1.55
+          });
+        }
+      }
+
+      // Advance spatial photons & flash detector pixels
+      for (let i = state.spatialThermalPhotons.length - 1; i >= 0; i--) {
+        const p = state.spatialThermalPhotons[i];
+        p.progress += p.speed * dt;
+        if (p.progress >= 1.0) {
+          const pix = Math.max(0, Math.min(31, Math.floor(((p.u + 1) / 2) * 32)));
+          state.spatialFlashBinsTop[pix] = 1.0;
+          state.spatialThermalPhotons.splice(i, 1);
+        }
+      }
+
+      for (let i = state.spatialQuantumPhotons.length - 1; i >= 0; i--) {
+        const p = state.spatialQuantumPhotons[i];
+        p.progress += p.speed * dt;
+        if (p.progress >= 1.0) {
+          const pix = Math.max(0, Math.min(31, Math.floor(((p.u + 1) / 2) * 32)));
+          state.spatialFlashBinsBot[pix] = 1.0;
+          state.spatialQuantumPhotons.splice(i, 1);
+        }
+      }
+
+      // Accumulate real-time histogram bins
+      if (state.domain === 'TEMPORAL') {
+        sampleTemporalCoincidences(Math.max(1, Math.round(6 * state.driveStrength)));
+      } else {
+        sampleSpatialCoincidences(Math.max(1, Math.round(6 * state.driveStrength)));
+      }
+
+      // Decay flashes
+      state.thermalD1Flash = Math.max(0, state.thermalD1Flash - dt * 4.5);
+      state.thermalD2Flash = Math.max(0, state.thermalD2Flash - dt * 4.5);
+      state.atomD1Flash = Math.max(0, state.atomD1Flash - dt * 4.5);
+      state.atomD2Flash = Math.max(0, state.atomD2Flash - dt * 4.5);
+      for (let i = 0; i < 32; i++) {
+        state.spatialFlashBinsTop[i] = Math.max(0, state.spatialFlashBinsTop[i] - dt * 3.8);
+        state.spatialFlashBinsBot[i] = Math.max(0, state.spatialFlashBinsBot[i] - dt * 3.8);
+      }
+
+      // Update live header g^(2)(0) readouts
+      if (state.domain === 'TEMPORAL') {
+        const gTh0 = getNormalizedBinValue(state.histTempThermal, CENTER_BIN, true, true);
+        const gQ0 = getNormalizedBinValue(state.histTempQuantum, CENTER_BIN, true, false);
+        readoutThermalG2.textContent = gTh0.toFixed(2);
+        readoutQuantumG2.textContent = gQ0.toFixed(2);
+      } else {
+        const gTh0 = getNormalizedBinValue(state.histSpatThermal, CENTER_BIN, false, true);
+        const gQ0 = getNormalizedBinValue(state.histSpatQuantum, CENTER_BIN, false, false);
+        readoutThermalG2.textContent = gTh0.toFixed(2);
+        readoutQuantumG2.textContent = gQ0.toFixed(2);
+      }
+    }
+
+    // =========================================================================
+    // RENDERING: TEMPORAL DOMAIN g^(2)(tau)
+    // =========================================================================
+    function renderTemporalDomain() {
+      // Top Lane: Thermal / Chaotic Light Source + HBT Setup + g^(2)(tau) Histogram
+      drawTemporalLane({
+        yTop: 18,
+        height: 356,
+        isThermal: true,
+        title: 'A. Thermal / Chaotic Source (e.g., Lamp / Pseudothermal Speckle)',
+        subtitle: 'Super-Poissonian intensity fluctuations → Photons arrive in clumps ("Bunched")',
+        accentColor: '#d97706',
+        badgeBg: '#fef3c7',
+        badgeText: 'BUNCHED: g⁽²⁾(0) = 2 > 1'
+      });
+
+      // Bottom Lane: Single-Atom / Quantum Dot Emitter + HBT Setup + g^(2)(tau) Histogram
+      drawTemporalLane({
+        yTop: 390,
+        height: 356,
+        isThermal: false,
+        title: 'B. Single-Emitter Quantum Source (Two-Level Atom / Quantum Dot)',
+        subtitle: 'One photon emitted per excitation-decay cycle → Regular spacing ("Anti-Bunched")',
+        accentColor: '#059669',
+        badgeBg: '#d1fae5',
+        badgeText: 'ANTI-BUNCHED: g⁽²⁾(0) → 0 < 1'
+      });
+    }
+
+    function drawTemporalLane(cfg) {
+      const { yTop, height, isThermal, title, subtitle, accentColor, badgeBg, badgeText } = cfg;
+      const midY = yTop + 185;
+
+      ctx.save();
+      // Card container
+      roundRect(ctx, 28, yTop, 1544, height, 16);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Header inside lane
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 16px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(title, 48, yTop + 28);
+
+      ctx.fillStyle = '#475569';
+      ctx.font = '500 12.5px Inter, sans-serif';
+      ctx.fillText(subtitle, 48, yTop + 47);
+
+      // Status badge pill
+      roundRect(ctx, 735, yTop + 14, 230, 30, 8);
+      ctx.fillStyle = badgeBg;
+      ctx.fill();
+      ctx.fillStyle = accentColor;
+      ctx.font = '800 12.5px JetBrains Mono, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(badgeText, 850, yTop + 33);
+
+      // 1. Source Diagram (Left: x = 52..220)
+      if (isThermal) {
+        drawThermalSourceBox(135, midY);
+      } else {
+        drawTwoLevelAtomBox(135, midY);
+      }
+
+      // 2. Optical Beam Path + 50:50 Beam Splitter + Detectors D1, D2 (x = 215..735)
+      const bsX = 515;
+      const bsY = midY;
+      const d1X = 685;
+      const d1Y = midY;
+      const d2X = 515;
+      const d2Y = midY + 110;
+
+      // Optical beam guide lines
+      ctx.strokeStyle = isThermal ? 'rgba(245, 158, 11, 0.25)' : 'rgba(16, 185, 129, 0.25)';
+      ctx.lineWidth = 16;
+      ctx.beginPath();
+      ctx.moveTo(215, midY);
+      ctx.lineTo(d1X, d1Y);
+      ctx.moveTo(bsX, bsY);
+      ctx.lineTo(d2X, d2Y);
+      ctx.stroke();
+
+      // Photon stream particles
+      const photons = isThermal ? state.thermalPhotons : state.atomPhotons;
+      photons.forEach(p => {
+        ctx.fillStyle = accentColor;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(p.x - 1.5, p.y - 1.5, 2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 50:50 Beam Splitter Cube
+      drawBeamSplitter(bsX, bsY);
+
+      // Detectors D1 & D2
+      const flash1 = isThermal ? state.thermalD1Flash : state.atomD1Flash;
+      const flash2 = isThermal ? state.thermalD2Flash : state.atomD2Flash;
+      drawHBTDetector(d1X, d1Y, 'D₁', flash1, accentColor, true);
+      drawHBTDetector(d2X, d2Y, 'D₂', flash2, accentColor, false);
+
+      // Start-Stop Timer / Correlator Box connecting D1 & D2
+      const timerX = 685;
+      const timerY = midY + 110;
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(d1X, d1Y + 22);
+      ctx.lineTo(timerX, timerY - 22);
+      ctx.moveTo(d2X + 24, d2Y);
+      ctx.lineTo(timerX - 48, timerY);
+      ctx.stroke();
+
+      roundRect(ctx, timerX - 48, timerY - 22, 96, 44, 8);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 12px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Correlator', timerX, timerY - 3);
+      ctx.fillStyle = '#64748b';
+      ctx.font = '600 10.5px JetBrains Mono, monospace';
+      ctx.fillText('Δτ = t₂ - t₁', timerX, timerY + 12);
+
+      // 3. Live Arrival Timeline Strip (between x = 225..465, y = midY + 72)
+      drawArrivalTimeline(225, midY + 62, 230, 68, isThermal, accentColor);
+
+      // 4. Real-Time g^(2)(tau) Histogram Plot (Right side: x = 995..1552)
+      drawTemporalG2Histogram({
+        x: 995,
+        y: yTop + 16,
+        w: 556,
+        h: height - 32,
+        isThermal,
+        accentColor
+      });
+
+      ctx.restore();
+    }
+
+    function drawThermalSourceBox(cx, cy) {
+      ctx.save();
+      roundRect(ctx, cx - 80, cy - 68, 160, 136, 12);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Glowing chaotic lamp / rotating ground-glass diffuser icon
+      const glowR = 22 + state.thermalIntensity * 7;
+      const grad = ctx.createRadialGradient(cx, cy - 12, 3, cx, cy - 12, glowR);
+      grad.addColorStop(0, 'rgba(245, 158, 11, 0.95)');
+      grad.addColorStop(0.6, 'rgba(251, 191, 36, 0.45)');
+      grad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 12, glowR, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#d97706';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 12, 13, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Instantaneous intensity meter bar I(t)
+      const barW = 124;
+      const barH = 10;
+      const bx = cx - barW / 2;
+      const by = cy + 28;
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fillRect(bx, by, barW, barH);
+      const fillFrac = Math.min(1, state.thermalIntensity / 3.2);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(bx, by, barW * fillFrac, barH);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.strokeRect(bx, by, barW, barH);
+
+      ctx.fillStyle = '#334155';
+      ctx.font = '700 10.5px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Chaotic Intensity I(t)', cx, by + 23);
+      ctx.restore();
+    }
+
+    function drawTwoLevelAtomBox(cx, cy) {
+      ctx.save();
+      roundRect(ctx, cx - 80, cy - 68, 160, 136, 12);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Two-level energy diagram: |e> (top) and |g> (bottom)
+      const levelW = 76;
+      const eY = cy - 30;
+      const gY = cy + 24;
+
+      // Ground state |g>
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(cx - levelW / 2, gY);
+      ctx.lineTo(cx + levelW / 2, gY);
+      ctx.stroke();
+
+      // Excited state |e>
+      ctx.beginPath();
+      ctx.moveTo(cx - levelW / 2, eY);
+      ctx.lineTo(cx + levelW / 2, eY);
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '700 12px JetBrains Mono, monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText('|e⟩', cx - levelW / 2 - 6, eY + 4);
+      ctx.fillText('|g⟩', cx - levelW / 2 - 6, gY + 4);
+
+      // Excitation arrow (up) vs Emission arrow (down)
+      const pop = state.atomExcitedPop;
+      if (state.atomCooldown <= 0.02) {
+        // Pumping upward arrow
+        ctx.strokeStyle = '#6366f1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx - 14, gY - 4);
+        ctx.lineTo(cx - 14, eY + 6);
+        ctx.stroke();
+        ctx.fillStyle = '#6366f1';
+        ctx.beginPath();
+        ctx.moveTo(cx - 14, eY + 3);
+        ctx.lineTo(cx - 18, eY + 11);
+        ctx.lineTo(cx - 10, eY + 11);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // Spontaneous decay arrow just fired
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(cx + 14, eY + 4);
+        ctx.lineTo(cx + 14, gY - 6);
+        ctx.stroke();
+      }
+
+      // Population dot moving between |g> and |e>
+      const dotY = gY - pop * (gY - eY);
+      ctx.fillStyle = pop > 0.65 ? '#10b981' : '#3b82f6';
+      ctx.beginPath();
+      ctx.arc(cx, dotY, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#334155';
+      ctx.font = '700 10.5px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(
+        state.atomCooldown > 0.02 ? 'Recovering in |g⟩...' : 'Single Atom |g⟩↔|e⟩',
+        cx,
+        cy + 51
+      );
+      ctx.restore();
+    }
+
+    function drawBeamSplitter(x, y) {
+      const s = 26;
+      ctx.save();
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.72)';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2;
+      ctx.fillRect(x - s, y - s, s * 2, s * 2);
+      ctx.strokeRect(x - s, y - s, s * 2, s * 2);
+
+      // Diagonal splitting interface
+      ctx.beginPath();
+      ctx.moveTo(x - s, y - s);
+      ctx.lineTo(x + s, y + s);
+      ctx.stroke();
+
+      ctx.fillStyle = '#334155';
+      ctx.font = '700 11px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('50:50 BS', x, y - s - 7);
+      ctx.restore();
+    }
+
+    function drawHBTDetector(x, y, label, flash, color, isRight) {
+      ctx.save();
+      ctx.translate(x, y);
+      if (!isRight) ctx.rotate(Math.PI / 2);
+
+      // Detector housing
+      roundRect(ctx, 0, -18, 34, 36, 6);
+      ctx.fillStyle = flash > 0.1 ? color : '#334155';
+      ctx.fill();
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      // Active sensor window
+      ctx.fillStyle = flash > 0.1 ? '#ffffff' : '#94a3b8';
+      ctx.fillRect(-3, -13, 5, 26);
+
+      ctx.restore();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 13px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      if (isRight) {
+        ctx.fillText(label, x + 18, y - 24);
+      } else {
+        ctx.fillText(label, x - 32, y + 20);
+      }
+    }
+
+    function drawArrivalTimeline(x, y, w, h, isThermal, color) {
+      ctx.save();
+      roundRect(ctx, x, y, w, h, 8);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#475569';
+      ctx.font = '700 10px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('Detector Click Train (t)', x + 8, y + 14);
+
+      const track1Y = y + 32;
+      const track2Y = y + 52;
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x + 28, track1Y);
+      ctx.lineTo(x + w - 8, track1Y);
+      ctx.moveTo(x + 28, track2Y);
+      ctx.lineTo(x + w - 8, track2Y);
+      ctx.stroke();
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = '700 9.5px JetBrains Mono, monospace';
+      ctx.fillText('D₁', x + 8, track1Y + 3);
+      ctx.fillText('D₂', x + 8, track2Y + 3);
+
+      const clicks = isThermal ? state.thermalClicks : state.atomClicks;
+      const span = 3.2;
+      clicks.forEach(c => {
+        const age = state.time - c.t;
+        if (age >= 0 && age <= span) {
+          const px = x + w - 10 - (age / span) * (w - 40);
+          const py = c.det === 1 ? track1Y : track2Y;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(px, py - 7);
+          ctx.lineTo(px, py + 7);
+          ctx.stroke();
+        }
+      });
+
+      ctx.restore();
+    }
+
+    function drawTemporalG2Histogram(cfg) {
+      const { x, y, w, h, isThermal, accentColor } = cfg;
+      const hist = isThermal ? state.histTempThermal : state.histTempQuantum;
+
+      ctx.save();
+      roundRect(ctx, x, y, w, h, 12);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      // Title
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 14px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('Second-Order Correlation Histogram g⁽²⁾(τ)', x + 18, y + 24);
+
+      const padL = 48;
+      const padR = 18;
+      const padT = 38;
+      const padB = 38;
+      const ix = x + padL;
+      const iy = y + padT;
+      const iw = w - padL - padR;
+      const ih = h - padT - padB;
+
+      // Y-axis range: 0.0 to 2.3
+      const yMax = 2.3;
+
+      // Gridlines at 0, 0.5, 1.0, 1.5, 2.0
+      ctx.font = '600 10.5px JetBrains Mono, monospace';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      [0, 0.5, 1.0, 1.5, 2.0].forEach(val => {
+        const gy = iy + ih - (val / yMax) * ih;
+        ctx.strokeStyle = val === 1.0 ? 'rgba(99, 102, 241, 0.45)' : '#f1f5f9';
+        ctx.lineWidth = val === 1.0 ? 1.5 : 1;
+        ctx.beginPath();
+        ctx.moveTo(ix, gy);
+        ctx.lineTo(ix + iw, gy);
+        ctx.stroke();
+
+        ctx.fillStyle = val === 1.0 ? '#4f46e5' : '#64748b';
+        ctx.fillText(val.toFixed(1), ix - 7, gy);
+      });
+
+      // Vertical center axis tau = 0
+      const zeroX = ix + iw / 2;
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(zeroX, iy);
+      ctx.lineTo(zeroX, iy + ih);
+      ctx.stroke();
+
+      // Histogram bars
+      const barW = iw / NUM_BINS;
+      for (let b = 0; b < NUM_BINS; b++) {
+        const gVal = Math.min(yMax, getNormalizedBinValue(hist, b, true, isThermal));
+        const bh = (gVal / yMax) * ih;
+        const bx = ix + b * barW;
+        const by = iy + ih - bh;
+
+        ctx.fillStyle = isThermal ? 'rgba(245, 158, 11, 0.35)' : 'rgba(16, 185, 129, 0.35)';
+        ctx.fillRect(bx + 0.5, by, Math.max(1, barW - 1), bh);
+      }
+
+      // Optional Coherent Laser Reference Line g^(2)(tau) = 1
+      if (state.showCoherentRef) {
+        const refY = iy + ih - (1.0 / yMax) * ih;
+        ctx.strokeStyle = '#4f46e5';
+        ctx.setLineDash([6, 4]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(ix, refY);
+        ctx.lineTo(ix + iw, refY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = '#4f46e5';
+        ctx.font = '700 10.5px Inter, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText('Coherent Laser g⁽²⁾=1', ix + iw - 6, refY - 9);
+      }
+
+      // Theoretical envelope curve overlay
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      const N = 160;
+      for (let i = 0; i <= N; i++) {
+        const u = -1 + (2 * i) / N;
+        const tau = u * 3.2;
+        const gTheo = isThermal ? theoreticalTemporalThermal(tau) : theoreticalTemporalQuantum(tau);
+        const px = ix + (i / N) * iw;
+        const py = iy + ih - (Math.min(yMax, gTheo) / yMax) * ih;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      // Axes frame & X ticks
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(ix, iy, iw, ih);
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = '600 10.5px JetBrains Mono, monospace';
+      ctx.textAlign = 'center';
+      [-3, -2, -1, 0, 1, 2, 3].forEach(tVal => {
+        const tx = ix + ((tVal + 3.2) / 6.4) * iw;
+        ctx.fillText(`${tVal > 0 ? '+' : ''}${tVal}`, tx, iy + ih + 13);
+      });
+
+      ctx.fillStyle = '#334155';
+      ctx.font = '700 11.5px Inter, sans-serif';
+      ctx.fillText('Time Delay τ = t₂ - t₁ (ns)', ix + iw / 2, y + h - 10);
+
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // RENDERING: TRANSVERSE SPATIAL DOMAIN g^(2)(Delta x)
+    // =========================================================================
+    function renderSpatialDomain() {
+      // Top Lane: Spatially Incoherent / Multi-Mode Thermal Speckle Field
+      drawSpatialLane({
+        yTop: 18,
+        height: 356,
+        isThermal: true,
+        title: 'A. Spatially Incoherent Multi-Mode Field (Thermal / Rotating Ground Glass)',
+        subtitle: 'Random transverse mode interference creates speckles of size l_c → Spatial Bunching',
+        accentColor: '#d97706',
+        badgeBg: '#fef3c7',
+        badgeText: 'SPATIAL BUNCHING: g⁽²⁾(0) = 2 > 1'
+      });
+
+      // Bottom Lane: Spatially Anti-Bunched Quantum Field
+      drawSpatialLane({
+        yTop: 390,
+        height: 356,
+        isThermal: false,
+        title: 'B. Spatially Anti-Bunched Quantum Field (Single-Photon / Blockaded Spatial Modes)',
+        subtitle: 'Quantum exclusion / blockade prevents two photons from co-locating within l_c → Spatial Anti-Bunching',
+        accentColor: '#059669',
+        badgeBg: '#d1fae5',
+        badgeText: 'SPATIAL ANTI-BUNCHING: g⁽²⁾(0) → 0 < 1'
+      });
+    }
+
+    function drawSpatialLane(cfg) {
+      const { yTop, height, isThermal, title, subtitle, accentColor, badgeBg, badgeText } = cfg;
+
+      ctx.save();
+      roundRect(ctx, 28, yTop, 1544, height, 16);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Header inside lane
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 16px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(title, 48, yTop + 28);
+
+      ctx.fillStyle = '#475569';
+      ctx.font = '500 12.5px Inter, sans-serif';
+      ctx.fillText(subtitle, 48, yTop + 47);
+
+      // Badge pill
+      roundRect(ctx, 695, yTop + 14, 270, 30, 8);
+      ctx.fillStyle = badgeBg;
+      ctx.fill();
+      ctx.fillStyle = accentColor;
+      ctx.font = '800 12px JetBrains Mono, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(badgeText, 830, yTop + 33);
+
+      // Left Simulation Box: Transverse Wavefront + Falling Photons + 32-Pixel Detector Array
+      const boxX = 48;
+      const boxY = yTop + 62;
+      const boxW = 918;
+      const boxH = height - 80;
+
+      roundRect(ctx, boxX, boxY, boxW, boxH, 12);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+
+      const planeLeft = boxX + 70;
+      const planeW = boxW - 140;
+      const srcY = boxY + 46;
+      const detY = boxY + boxH - 58;
+
+      // 1. Transverse Source / Wavefront Profile at top of propagation zone
+      if (isThermal) {
+        // Draw live chaotic speckle intensity profile I(x)
+        const N = state.spatialSpeckleField.length;
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
+        ctx.beginPath();
+        ctx.moveTo(planeLeft, srcY + 12);
+        for (let i = 0; i < N; i++) {
+          const px = planeLeft + (i / (N - 1)) * planeW;
+          const val = state.spatialSpeckleField[i];
+          const py = srcY + 12 - val * 13;
+          ctx.lineTo(px, py);
+        }
+        ctx.lineTo(planeLeft + planeW, srcY + 12);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        for (let i = 0; i < N; i++) {
+          const px = planeLeft + (i / (N - 1)) * planeW;
+          const val = state.spatialSpeckleField[i];
+          const py = srcY + 12 - val * 13;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        ctx.fillStyle = '#92400e';
+        ctx.font = '700 11px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('Transverse Speckle Intensity I(x)', planeLeft, srcY - 24);
+      } else {
+        // Draw uniform single-photon / blockaded exclusion zone bar
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
+        ctx.fillRect(planeLeft, srcY - 10, planeW, 22);
+        ctx.strokeStyle = '#059669';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(planeLeft, srcY - 10, planeW, 22);
+
+        ctx.fillStyle = '#065f46';
+        ctx.font = '700 11px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('Spatially Anti-Bunched Quantum Beam (Exclusion Radius l_c around each photon)', planeLeft, srcY - 18);
+      }
+
+      // 2. Propagating Photons across Transverse Plane
+      const photons = isThermal ? state.spatialThermalPhotons : state.spatialQuantumPhotons;
+      const exclRadiusPx = ((0.36 * state.coherenceScale) / 2) * planeW;
+
+      photons.forEach(p => {
+        const px = planeLeft + ((p.u + 1) / 2) * planeW;
+        const py = srcY + 14 + p.progress * (detY - srcY - 18);
+
+        // In quantum anti-bunched lane, draw faint exclusion halo around each photon
+        if (!isThermal) {
+          ctx.strokeStyle = 'rgba(16, 185, 129, 0.35)';
+          ctx.setLineDash([4, 3]);
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(px, py, exclRadiusPx * 0.5, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        ctx.fillStyle = accentColor;
+        ctx.beginPath();
+        ctx.arc(px, py, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(px - 1.5, py - 1.5, 2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 3. 32-Pixel Transverse Camera / Detector Array x_1, x_2
+      const numPix = 32;
+      const pixW = planeW / numPix;
+      const pixH = 24;
+      const flashes = isThermal ? state.spatialFlashBinsTop : state.spatialFlashBinsBot;
+
+      for (let i = 0; i < numPix; i++) {
+        const px = planeLeft + i * pixW;
+        const fl = flashes[i];
+        ctx.fillStyle = fl > 0.08 ? accentColor : '#e2e8f0';
+        ctx.fillRect(px + 1, detY, pixW - 2, pixH);
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 0.8;
+        ctx.strokeRect(px + 1, detY, pixW - 2, pixH);
+      }
+
+      // Transverse coordinate axis label
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '700 11.5px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Transverse Detector Array Position x (mm) — Correlating Detections at x₁ and x₂', planeLeft + planeW / 2, detY + pixH + 19);
+
+      // Transverse coherence length scale bar l_c
+      const lcPx = ((state.coherenceScale * 0.42) / 1.5) * (planeW / 2);
+      const scaleX = planeLeft + planeW - lcPx - 12;
+      const scaleY = srcY + 38;
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(scaleX, scaleY);
+      ctx.lineTo(scaleX + lcPx, scaleY);
+      ctx.moveTo(scaleX, scaleY - 5);
+      ctx.lineTo(scaleX, scaleY + 5);
+      ctx.moveTo(scaleX + lcPx, scaleY - 5);
+      ctx.lineTo(scaleX + lcPx, scaleY + 5);
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '700 10.5px JetBrains Mono, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`l_c = ${(state.coherenceScale * 0.42).toFixed(2)} mm`, scaleX + lcPx / 2, scaleY - 8);
+
+      // Right Side: Real-Time Transverse Spatial g^(2)(Delta x) Histogram
+      drawSpatialG2Histogram({
+        x: 995,
+        y: yTop + 16,
+        w: 556,
+        h: height - 32,
+        isThermal,
+        accentColor
+      });
+
+      ctx.restore();
+    }
+
+    function drawSpatialG2Histogram(cfg) {
+      const { x, y, w, h, isThermal, accentColor } = cfg;
+      const hist = isThermal ? state.histSpatThermal : state.histSpatQuantum;
+
+      ctx.save();
+      roundRect(ctx, x, y, w, h, 12);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 14px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('Transverse Spatial Correlation g⁽²⁾(Δx)', x + 18, y + 24);
+
+      const padL = 48;
+      const padR = 18;
+      const padT = 38;
+      const padB = 38;
+      const ix = x + padL;
+      const iy = y + padT;
+      const iw = w - padL - padR;
+      const ih = h - padT - padB;
+      const yMax = 2.3;
+
+      ctx.font = '600 10.5px JetBrains Mono, monospace';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      [0, 0.5, 1.0, 1.5, 2.0].forEach(val => {
+        const gy = iy + ih - (val / yMax) * ih;
+        ctx.strokeStyle = val === 1.0 ? 'rgba(99, 102, 241, 0.45)' : '#f1f5f9';
+        ctx.lineWidth = val === 1.0 ? 1.5 : 1;
+        ctx.beginPath();
+        ctx.moveTo(ix, gy);
+        ctx.lineTo(ix + iw, gy);
+        ctx.stroke();
+
+        ctx.fillStyle = val === 1.0 ? '#4f46e5' : '#64748b';
+        ctx.fillText(val.toFixed(1), ix - 7, gy);
+      });
+
+      const zeroX = ix + iw / 2;
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(zeroX, iy);
+      ctx.lineTo(zeroX, iy + ih);
+      ctx.stroke();
+
+      // Histogram bars
+      const barW = iw / NUM_BINS;
+      for (let b = 0; b < NUM_BINS; b++) {
+        const gVal = Math.min(yMax, getNormalizedBinValue(hist, b, false, isThermal));
+        const bh = (gVal / yMax) * ih;
+        const bx = ix + b * barW;
+        const by = iy + ih - bh;
+
+        ctx.fillStyle = isThermal ? 'rgba(245, 158, 11, 0.35)' : 'rgba(16, 185, 129, 0.35)';
+        ctx.fillRect(bx + 0.5, by, Math.max(1, barW - 1), bh);
+      }
+
+      // Coherent Reference g^(2)(Delta x) = 1
+      if (state.showCoherentRef) {
+        const refY = iy + ih - (1.0 / yMax) * ih;
+        ctx.strokeStyle = '#4f46e5';
+        ctx.setLineDash([6, 4]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(ix, refY);
+        ctx.lineTo(ix + iw, refY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = '#4f46e5';
+        ctx.font = '700 10.5px Inter, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText('Coherent Beam g⁽²⁾=1', ix + iw - 6, refY - 9);
+      }
+
+      // Theoretical envelope curve
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      const N = 160;
+      for (let i = 0; i <= N; i++) {
+        const u = -1 + (2 * i) / N;
+        const dx = u * 1.5;
+        const gTheo = isThermal ? theoreticalSpatialThermal(dx) : theoreticalSpatialQuantum(dx);
+        const px = ix + (i / N) * iw;
+        const py = iy + ih - (Math.min(yMax, gTheo) / yMax) * ih;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(ix, iy, iw, ih);
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = '600 10.5px JetBrains Mono, monospace';
+      ctx.textAlign = 'center';
+      [-1.5, -1.0, -0.5, 0, 0.5, 1.0, 1.5].forEach(xVal => {
+        const tx = ix + ((xVal + 1.5) / 3.0) * iw;
+        ctx.fillText(`${xVal > 0 ? '+' : ''}${xVal.toFixed(1)}`, tx, iy + ih + 13);
+      });
+
+      ctx.fillStyle = '#334155';
+      ctx.font = '700 11.5px Inter, sans-serif';
+      ctx.fillText('Transverse Separation Δx = x₂ - x₁ (mm)', ix + iw / 2, y + h - 10);
+
+      ctx.restore();
+    }
+
+    // Main Animation Loop
+    let lastTimestamp = 0;
+    function animate(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
+      lastTimestamp = timestamp;
+
+      if (state.isPlaying) {
+        stepPhysics(dt);
+      }
+
+      ctx.save();
+      const scaleX = canvas.width / LOGICAL_W;
+      const scaleY = canvas.height / LOGICAL_H;
+      ctx.scale(scaleX, scaleY);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+      if (state.domain === 'TEMPORAL') {
+        renderTemporalDomain();
+      } else {
+        renderSpatialDomain();
+      }
+
+      ctx.restore();
+      requestAnimationFrame(animate);
+    }
+
+    window.onload = function () {
+      syncDomainUI();
+      resetHistograms(280);
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>

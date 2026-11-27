@@ -1,0 +1,1716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Two-Photon SPDC Angular-Spectrum Image Transfer — Coincidence Reconstruction C(x, y)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #0f172a;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    /* Strict 16:9 Presentation Stage for PowerPoint / Fullscreen Chrome (F11) */
+    #stage-wrapper {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.5vmin;
+    }
+    #stage-16-9 {
+      position: relative;
+      width: min(100vw, calc(100vh * 16 / 9));
+      height: min(100vh, calc(100vw * 9 / 16));
+      aspect-ratio: 16 / 9;
+      background: #ffffff;
+      border-radius: 14px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    #canvas-area {
+      position: relative;
+      flex: 1 1 auto;
+      width: 100%;
+      min-height: 0;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 7px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #6366f1 0%, #ec4899 55%, #f59e0b 100%);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #0f172a;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.45);
+      margin-top: -5.5px;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.14);
+    }
+    input[type="range"]::-moz-range-track {
+      height: 7px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #6366f1 0%, #ec4899 55%, #f59e0b 100%);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #0f172a;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.45);
+    }
+  </style>
+</head>
+<body>
+  <div id="stage-wrapper">
+    <div id="stage-16-9">
+      <!-- Main 16:9 Canvas Stage (1600x816 logical space) -->
+      <div id="canvas-area">
+        <canvas id="experimentCanvas"></canvas>
+      </div>
+
+      <!-- Compact Bottom Lecture Control Bar (~84px height -> total 1600x900) -->
+      <div class="bg-slate-900 text-slate-100 px-4 py-2 border-t border-slate-700/80 flex items-center justify-between gap-2.5 shrink-0">
+        <!-- Mask Selector Buttons -->
+        <div class="flex items-center gap-1.5">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Pump Mask:</span>
+          <div id="maskButtons" class="flex items-center gap-1 bg-slate-800/95 p-1 rounded-xl border border-slate-700">
+            <button data-mask="C" class="mask-btn px-2.5 py-1 rounded-lg text-xs font-extrabold transition bg-purple-600 text-white shadow">C</button>
+            <button data-mask="L" class="mask-btn px-2.5 py-1 rounded-lg text-xs font-extrabold transition text-slate-300 hover:bg-slate-700">L</button>
+            <button data-mask="SLIT" class="mask-btn px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-300 hover:bg-slate-700">Double Slit</button>
+            <button data-mask="RING" class="mask-btn px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-300 hover:bg-slate-700">Ring</button>
+            <button data-mask="PLUS" class="mask-btn px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-300 hover:bg-slate-700">Plus +</button>
+          </div>
+          <button id="btnInvert" title="Invert Mask Contrast" class="px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-slate-600 bg-slate-800 text-slate-200 hover:bg-slate-700 transition">
+            Invert
+          </button>
+        </div>
+
+        <!-- Accumulation Rate & Instant Burst -->
+        <div class="flex items-center gap-2.5">
+          <div class="flex flex-col w-[155px]">
+            <div class="flex justify-between items-center text-[11px] font-semibold mb-0.5">
+              <span class="text-slate-300">Pair Rate</span>
+              <span id="rateLabel" class="mono text-amber-300 font-bold">1.0×</span>
+            </div>
+            <input id="rateSlider" type="range" min="0.2" max="4.0" step="0.1" value="1.0" aria-label="Photon Pair Rate" />
+          </div>
+
+          <button id="btnBurst" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow transition">
+            +500 Coincidences
+          </button>
+          <button id="btnClear" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
+            Clear
+          </button>
+        </div>
+
+        <!-- Scan Mode & Detection Basis Comparison -->
+        <div class="flex items-center gap-2">
+          <button id="btnScanMode" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-sky-500/50 bg-sky-950/70 text-sky-200 hover:bg-sky-900/80 transition">
+            Mode: Stochastic Pairs
+          </button>
+          <button id="btnViewMode" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-amber-500/50 bg-amber-950/70 text-amber-200 hover:bg-amber-900/80 transition">
+            View: Coincidence C(x,y)
+          </button>
+          <button id="btnPlayPause" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow transition flex items-center gap-1">
+            <span id="playIcon">❚❚</span>
+            <span id="playText">Pause</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Two-Photon Angular-Spectrum Image Transfer in SPDC (Monken, Souto Ribeiro & Pádua, PRA 57, 3123, 1998)
+     * Logical Coordinate Space: 1600 x 816 inside a locked 16:9 stage (total 1600 x 900 with bottom bar).
+     *
+     * Physics Model:
+     * - A pump laser passes through a spatial aperture/mask T(r_p), is imaged/transferred by a lens into a
+     *   nonlinear BBO crystal, and continues to a far-field reference plane showing the transferred mask profile.
+     * - Under thin-crystal phase matching (transverse wave-vector conservation q_s + q_i = q_p), the two-photon
+     *   spatial amplitude inherits the pump angular spectrum:
+     *     Psi(q_s, q_i) ~ W_p(q_s + q_i)
+     * - When the idler detector is fixed at q_i = 0 (pinhole/bucket reference), scanning the signal detector across
+     *   (x, y) reconstructs the mask image in the coincidence count distribution:
+     *     C(x, y) proportional to |T(x, y)|^2
+     * - Crucially, in single-detector counts I_s(x, y) (without coincidence conditioning on the idler photon),
+     *   tracing over all idler wave vectors washes out the mask image into a broad, featureless Gaussian beam!
+     */
+
+    const canvas = document.getElementById('experimentCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const LOGICAL_W = 1600;
+    const LOGICAL_H = 816;
+
+    // 2D Grid resolution for coincidence histogram C(x, y) and single-detector counts I_s(x, y)
+    const GRID_N = 32;
+
+    const state = {
+      mask: 'C',              // 'C' | 'L' | 'SLIT' | 'RING' | 'PLUS'
+      inverted: false,        // Invert mask transmission
+      pairRate: 1.0,          // Animation / accumulation multiplier
+      scanMode: 'STOCHASTIC', // 'STOCHASTIC' (Monte Carlo pairs) | 'RASTER' (systematic x-y scan)
+      viewMode: 'COINCIDENCE',// 'COINCIDENCE' C(x,y) | 'SINGLES' I_s(x,y) (no coincidence)
+      isPlaying: true,
+      time: 0,
+
+      // Scanning detector normalized coordinates (u, v) in [-1, 1] x [-1, 1]
+      detU: 0.0,
+      detV: 0.0,
+      rasterIdx: 0,
+      isDraggingDet: false,
+
+      // Statistics counters
+      totalPairs: 0,
+      coincidenceCount: 0,
+      singlesCount: 0,
+
+      // 2D Histograms (GRID_N x GRID_N)
+      coincGrid: new Float32Array(GRID_N * GRID_N),
+      singlesGrid: new Float32Array(GRID_N * GRID_N),
+      maxCoincCell: 1,
+      maxSinglesCell: 1,
+
+      // Animated particles & trigger pulses
+      pumpPhotons: [],
+      downPhotons: [],
+      wirePulses: [],
+      coincFlashAlpha: 0,
+      lastSpawnTime: 0
+    };
+
+    // Optical schematic geometry matching image_9ab6be.png on the left half (x: 32..950)
+    const SCHEM = {
+      // Pump source at bottom-left -> mask -> lens -> crystal -> far-field 'C'
+      pumpStartX: 115,
+      pumpStartY: 755,
+      maskX: 205,
+      maskY: 645,
+      lensX: 285,
+      lensY: 545,
+      crystalX: 385,
+      crystalY: 425,
+      farPumpX: 575,
+      farPumpY: 225,
+
+      // Fixed idler detector (upper-left branch)
+      diX: 345,
+      diY: 145,
+
+      // Scanning signal detector with x-y crosshair stage (upper-right branch)
+      dsCenterX: 765,
+      dsCenterY: 225,
+      dsSpanX: 46,
+      dsSpanY: 42,
+
+      // 3D Coincidence counter box 'C' at top-center
+      boxCX: 560,
+      boxCY: 86,
+
+      // Mini 3D waterfall plot inset below signal detector (matching image_9ab6be.png layout)
+      mini3DX: 765,
+      mini3DY: 455
+    };
+
+    // Right-hand analytical panels (x: 970..1568)
+    const PANEL_3D = {
+      x: 970,
+      y: 88,
+      w: 595,
+      h: 410
+    };
+
+    const PANEL_2D = {
+      x: 970,
+      y: 514,
+      w: 595,
+      h: 284
+    };
+
+    // High-DPI responsive canvas sizing
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // Evaluate spatial mask transmission T(u, v) in [0, 1] for normalized coordinates u, v in [-1, 1]
+    // Note: u is horizontal (+x right), v is vertical (+y up)
+    function maskTransmission(u, v, maskType = state.mask, inverted = state.inverted) {
+      let inside = 0;
+
+      if (maskType === 'C') {
+        // Thick letter 'C' matching the diagram
+        const r = Math.hypot(u, v);
+        const angle = Math.atan2(v, u); // [-pi, pi], 0 is right (+u)
+        const inAnnulus = r >= 0.34 && r <= 0.72;
+        const inOpening = Math.abs(angle) < 0.62; // Open on right side (+u)
+        inside = (inAnnulus && !inOpening) ? 1 : 0;
+      } else if (maskType === 'L') {
+        // Block letter 'L'
+        const vertBar = (u >= -0.45 && u <= -0.15) && (v >= -0.68 && v <= 0.68);
+        const horizBar = (u >= -0.45 && u <= 0.48) && (v >= -0.68 && v <= -0.38);
+        inside = (vertBar || horizBar) ? 1 : 0;
+      } else if (maskType === 'SLIT') {
+        // Double slit aperture
+        const inHeight = Math.abs(v) <= 0.66;
+        const leftSlit = Math.abs(u + 0.34) <= 0.12;
+        const rightSlit = Math.abs(u - 0.34) <= 0.12;
+        inside = (inHeight && (leftSlit || rightSlit)) ? 1 : 0;
+      } else if (maskType === 'RING') {
+        // Closed ring / donut mode
+        const r = Math.hypot(u, v);
+        inside = (r >= 0.36 && r <= 0.68) ? 1 : 0;
+      } else if (maskType === 'PLUS') {
+        // Symmetric cross / plus aperture
+        const bar1 = Math.abs(u) <= 0.16 && Math.abs(v) <= 0.66;
+        const bar2 = Math.abs(v) <= 0.16 && Math.abs(u) <= 0.66;
+        inside = (bar1 || bar2) ? 1 : 0;
+      }
+
+      // Apply soft diffraction/imaging edge smoothing
+      if (inverted) {
+        // Inside circular beam aperture of radius 0.86, invert mask
+        const inBeam = Math.hypot(u, v) <= 0.85 ? 1 : 0;
+        return inBeam ? (1 - inside) : 0;
+      }
+      return inside;
+    }
+
+    // Smooth mask transmission including slight finite-crystal point-spread blur for realistic reconstruction
+    function smoothMaskProb(u, v) {
+      const eps = 0.045;
+      let sum = 0;
+      sum += 4 * maskTransmission(u, v);
+      sum += maskTransmission(u + eps, v);
+      sum += maskTransmission(u - eps, v);
+      sum += maskTransmission(u, v + eps);
+      sum += maskTransmission(u, v - eps);
+      return sum / 8;
+    }
+
+    // Broad Gaussian single-photon marginal distribution (what Ds sees WITHOUT coincidence conditioning!)
+    function singleDetectorProb(u, v) {
+      const r2 = u * u + v * v;
+      return Math.exp(-r2 / 0.55);
+    }
+
+    // Record a coincidence count into grid cell (ix, iy)
+    function depositCoincidence(u, v, weight = 1) {
+      const ix = Math.max(0, Math.min(GRID_N - 1, Math.floor(((u + 1) / 2) * GRID_N)));
+      // v = +1 is top (iy = 0), v = -1 is bottom (iy = GRID_N - 1)
+      const iy = Math.max(0, Math.min(GRID_N - 1, Math.floor(((1 - v) / 2) * GRID_N)));
+      const idx = iy * GRID_N + ix;
+      state.coincGrid[idx] += weight;
+      if (state.coincGrid[idx] > state.maxCoincCell) {
+        state.maxCoincCell = state.coincGrid[idx];
+      }
+      state.coincidenceCount += weight;
+    }
+
+    // Record a single-detector count (unconditioned marginal) into singlesGrid
+    function depositSingle(u, v, weight = 1) {
+      const ix = Math.max(0, Math.min(GRID_N - 1, Math.floor(((u + 1) / 2) * GRID_N)));
+      const iy = Math.max(0, Math.min(GRID_N - 1, Math.floor(((1 - v) / 2) * GRID_N)));
+      const idx = iy * GRID_N + ix;
+      state.singlesGrid[idx] += weight;
+      if (state.singlesGrid[idx] > state.maxSinglesCell) {
+        state.maxSinglesCell = state.singlesGrid[idx];
+      }
+      state.singlesCount += weight;
+    }
+
+    // Fast Monte Carlo accumulation of N coincidence events
+    function accumulateBurst(numEvents = 500) {
+      let added = 0;
+      let attempts = 0;
+      while (added < numEvents && attempts < numEvents * 20) {
+        attempts++;
+        const u = Math.random() * 2 - 1;
+        const v = Math.random() * 2 - 1;
+
+        // Deposit single count according to broad unconditioned marginal
+        if (Math.random() < singleDetectorProb(u, v)) {
+          depositSingle(u, v, 1);
+        }
+
+        // Deposit coincidence count according to transferred angular-spectrum mask |T(u, v)|^2
+        const pCoinc = smoothMaskProb(u, v);
+        if (pCoinc > 0.02 && Math.random() < pCoinc) {
+          depositCoincidence(u, v, 1);
+          state.totalPairs += 1;
+          added++;
+        }
+      }
+      state.coincFlashAlpha = 1.0;
+    }
+
+    // Pre-seed initial partial pattern on load so the 3D surface is immediately readable, then keeps growing live
+    function seedInitialCounts() {
+      state.coincGrid.fill(0);
+      state.singlesGrid.fill(0);
+      state.maxCoincCell = 1;
+      state.maxSinglesCell = 1;
+      state.totalPairs = 0;
+      state.coincidenceCount = 0;
+      state.singlesCount = 0;
+      accumulateBurst(380);
+    }
+
+    // UI Controls Wiring
+    const maskButtons = document.querySelectorAll('.mask-btn');
+    const btnInvert = document.getElementById('btnInvert');
+    const rateSlider = document.getElementById('rateSlider');
+    const rateLabel = document.getElementById('rateLabel');
+    const btnBurst = document.getElementById('btnBurst');
+    const btnClear = document.getElementById('btnClear');
+    const btnScanMode = document.getElementById('btnScanMode');
+    const btnViewMode = document.getElementById('btnViewMode');
+    const btnPlayPause = document.getElementById('btnPlayPause');
+    const playIcon = document.getElementById('playIcon');
+    const playText = document.getElementById('playText');
+
+    function syncMaskButtons() {
+      maskButtons.forEach(btn => {
+        const active = btn.dataset.mask === state.mask;
+        if (active) {
+          btn.className = 'mask-btn px-2.5 py-1 rounded-lg text-xs font-extrabold transition bg-purple-600 text-white shadow';
+        } else {
+          btn.className = 'mask-btn px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-300 hover:bg-slate-700';
+        }
+      });
+      btnInvert.classList.toggle('bg-purple-900', state.inverted);
+      btnInvert.classList.toggle('border-purple-400', state.inverted);
+    }
+
+    maskButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.mask = btn.dataset.mask;
+        syncMaskButtons();
+        seedInitialCounts();
+      });
+    });
+
+    btnInvert.addEventListener('click', () => {
+      state.inverted = !state.inverted;
+      syncMaskButtons();
+      seedInitialCounts();
+    });
+
+    rateSlider.addEventListener('input', (e) => {
+      state.pairRate = parseFloat(e.target.value);
+      rateLabel.textContent = `${state.pairRate.toFixed(1)}×`;
+    });
+
+    btnBurst.addEventListener('click', () => {
+      accumulateBurst(500);
+    });
+
+    btnClear.addEventListener('click', () => {
+      state.coincGrid.fill(0);
+      state.singlesGrid.fill(0);
+      state.maxCoincCell = 1;
+      state.maxSinglesCell = 1;
+      state.totalPairs = 0;
+      state.coincidenceCount = 0;
+      state.singlesCount = 0;
+      state.rasterIdx = 0;
+    });
+
+    btnScanMode.addEventListener('click', () => {
+      state.scanMode = state.scanMode === 'STOCHASTIC' ? 'RASTER' : 'STOCHASTIC';
+      btnScanMode.textContent = state.scanMode === 'STOCHASTIC'
+        ? 'Mode: Stochastic Pairs'
+        : 'Mode: Active Raster Scan';
+    });
+
+    btnViewMode.addEventListener('click', () => {
+      state.viewMode = state.viewMode === 'COINCIDENCE' ? 'SINGLES' : 'COINCIDENCE';
+      if (state.viewMode === 'COINCIDENCE') {
+        btnViewMode.textContent = 'View: Coincidence C(x,y)';
+        btnViewMode.className = 'px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-amber-500/50 bg-amber-950/70 text-amber-200 hover:bg-amber-900/80 transition';
+      } else {
+        btnViewMode.textContent = 'View: Singles Iₛ(x,y) [No Coinc]';
+        btnViewMode.className = 'px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-rose-500/60 bg-rose-950/80 text-rose-200 hover:bg-rose-900/80 transition';
+      }
+    });
+
+    btnPlayPause.addEventListener('click', () => {
+      state.isPlaying = !state.isPlaying;
+      playIcon.textContent = state.isPlaying ? '❚❚' : '▶';
+      playText.textContent = state.isPlaying ? 'Pause' : 'Resume';
+    });
+
+    // Interactive dragging of the signal detector on the x-y crosshair stage or 2D coincidence map
+    function clientToLogical(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((clientX - rect.left) / rect.width) * LOGICAL_W,
+        y: ((clientY - rect.top) / rect.height) * LOGICAL_H
+      };
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      const pt = clientToLogical(e.clientX, e.clientY);
+      // Check near scanning signal detector stage
+      if (Math.hypot(pt.x - SCHEM.dsCenterX, pt.y - SCHEM.dsCenterY) < 75) {
+        state.isDraggingDet = true;
+        updateDetectorFromStage(pt);
+        return;
+      }
+      // Check inside 2D coincidence heatmap box
+      const mapBox = get2DMapRect();
+      if (pt.x >= mapBox.x && pt.x <= mapBox.x + mapBox.size && pt.y >= mapBox.y && pt.y <= mapBox.y + mapBox.size) {
+        state.isDraggingDet = true;
+        updateDetectorFrom2DMap(pt, mapBox);
+      }
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!state.isDraggingDet) return;
+      const pt = clientToLogical(e.clientX, e.clientY);
+      if (pt.x > 950) {
+        updateDetectorFrom2DMap(pt, get2DMapRect());
+      } else {
+        updateDetectorFromStage(pt);
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      state.isDraggingDet = false;
+    });
+
+    function updateDetectorFromStage(pt) {
+      const u = (pt.x - SCHEM.dsCenterX) / SCHEM.dsSpanX;
+      const v = -(pt.y - SCHEM.dsCenterY) / SCHEM.dsSpanY;
+      state.detU = Math.max(-1, Math.min(1, u));
+      state.detV = Math.max(-1, Math.min(1, v));
+    }
+
+    function updateDetectorFrom2DMap(pt, box) {
+      const u = ((pt.x - box.x) / box.size) * 2 - 1;
+      const v = 1 - ((pt.y - box.y) / box.size) * 2;
+      state.detU = Math.max(-1, Math.min(1, u));
+      state.detV = Math.max(-1, Math.min(1, v));
+    }
+
+    // Spawn a pump photon packet at the bottom-left laser
+    function spawnPumpPhoton() {
+      const u = Math.random() * 2 - 1;
+      const v = Math.random() * 2 - 1;
+      // Keep inside circular pump beam
+      if (u * u + v * v > 0.92) return;
+
+      const transmitted = maskTransmission(u, v) > 0.5;
+      state.pumpPhotons.push({
+        progress: 0, // 0 = pump source, 0.32 = mask, 0.60 = lens, 1.0 = crystal
+        speed: 1.25,
+        u,
+        v,
+        transmitted,
+        alpha: 1.0
+      });
+    }
+
+    // Spawn a down-converted signal-idler pair inside the crystal
+    function spawnDownConvertedPair(u, v) {
+      // By angular-spectrum transfer (q_s + q_i = q_p with fixed idler at q_i ~ 0),
+      // the signal photon carries the transverse position/momentum coordinates (u, v) of the mask!
+      state.totalPairs += 1;
+
+      // Also deposit single count on unconditioned marginal
+      if (Math.random() < singleDetectorProb(u, v)) {
+        depositSingle(u, v, 1);
+      }
+
+      state.downPhotons.push({
+        progress: 0, // 0 = crystal, 1 = detectors
+        speed: 1.35,
+        u,
+        v,
+        triggered: false
+      });
+    }
+
+    // Drawing Helpers
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    // Draw the current mask glyph ('C', 'L', Double Slit, Ring, Plus) inside any centered box
+    function drawMaskGlyph(ctx, cx, cy, radius, fillStyle, strokeStyle = null) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.fillStyle = fillStyle;
+      if (strokeStyle) {
+        ctx.strokeStyle = strokeStyle;
+        ctx.lineWidth = 1.4;
+      }
+
+      if (state.mask === 'C') {
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.74, 0.58, Math.PI * 2 - 0.58, false);
+        ctx.arc(0, 0, radius * 0.36, Math.PI * 2 - 0.58, 0.58, true);
+        ctx.closePath();
+        ctx.fill();
+        if (strokeStyle) ctx.stroke();
+      } else if (state.mask === 'L') {
+        ctx.beginPath();
+        ctx.moveTo(-radius * 0.45, -radius * 0.68);
+        ctx.lineTo(-radius * 0.14, -radius * 0.68);
+        ctx.lineTo(-radius * 0.14, radius * 0.38);
+        ctx.lineTo(radius * 0.48, radius * 0.38);
+        ctx.lineTo(radius * 0.48, radius * 0.68);
+        ctx.lineTo(-radius * 0.45, radius * 0.68);
+        ctx.closePath();
+        ctx.fill();
+        if (strokeStyle) ctx.stroke();
+      } else if (state.mask === 'SLIT') {
+        const w = radius * 0.24;
+        const h = radius * 1.32;
+        const off = radius * 0.34;
+        ctx.fillRect(-off - w / 2, -h / 2, w, h);
+        ctx.fillRect(off - w / 2, -h / 2, w, h);
+        if (strokeStyle) {
+          ctx.strokeRect(-off - w / 2, -h / 2, w, h);
+          ctx.strokeRect(off - w / 2, -h / 2, w, h);
+        }
+      } else if (state.mask === 'RING') {
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.70, 0, Math.PI * 2, false);
+        ctx.arc(0, 0, radius * 0.36, 0, Math.PI * 2, true);
+        ctx.closePath();
+        ctx.fill();
+        if (strokeStyle) ctx.stroke();
+      } else if (state.mask === 'PLUS') {
+        const t = radius * 0.32;
+        const l = radius * 1.32;
+        ctx.fillRect(-t / 2, -l / 2, t, l);
+        ctx.fillRect(-l / 2, -t / 2, l, t);
+        if (strokeStyle) {
+          ctx.strokeRect(-t / 2, -l / 2, t, l);
+          ctx.strokeRect(-l / 2, -t / 2, l, t);
+        }
+      }
+      ctx.restore();
+    }
+
+    function drawHeader() {
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 24px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('Quantum Image Transfer in SPDC: Coincidence Reconstruction C(x, y)', 34, 36);
+
+      ctx.fillStyle = '#475569';
+      ctx.font = '500 14px Inter, sans-serif';
+      ctx.fillText('Transverse momentum conservation (qₛ + qᵢ = qₚ) transfers the pump mask angular spectrum to two-photon coincidences', 34, 58);
+
+      // Right header badge with live photon counters
+      ctx.fillStyle = '#f1f5f9';
+      roundRect(ctx, 1085, 14, 480, 50, 12);
+      ctx.fill();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.font = '700 10.5px Inter, sans-serif';
+      ctx.fillStyle = '#64748b';
+      ctx.fillText('SPDC PAIRS', 1105, 31);
+      ctx.fillText('COINCIDENCES C', 1245, 31);
+      ctx.fillText('DETECTOR (x, y)', 1405, 31);
+
+      ctx.font = '700 14px JetBrains Mono, monospace';
+      ctx.fillStyle = '#7e22ce';
+      ctx.fillText(state.totalPairs.toLocaleString(), 1105, 51);
+      ctx.fillStyle = '#059669';
+      ctx.fillText(state.coincidenceCount.toLocaleString(), 1245, 51);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillText(`(${state.detU.toFixed(2)}, ${state.detV.toFixed(2)})`, 1405, 51);
+
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(34, 72);
+      ctx.lineTo(LOGICAL_W - 34, 72);
+      ctx.stroke();
+    }
+
+    function drawSchematic() {
+      const {
+        pumpStartX, pumpStartY, maskX, maskY, lensX, lensY,
+        crystalX, crystalY, farPumpX, farPumpY,
+        diX, diY, dsCenterX, dsCenterY, dsSpanX, dsSpanY,
+        boxCX, boxCY
+      } = SCHEM;
+
+      const detScreenX = dsCenterX + state.detU * dsSpanX;
+      const detScreenY = dsCenterY - state.detV * dsSpanY;
+
+      // Optical table card background on left
+      ctx.save();
+      roundRect(ctx, 32, 86, 916, 712, 16);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = '700 11.5px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('EXPERIMENTAL SETUP (MONKEN, SOUTO RIBEIRO & PÁDUA, PRA 1998)', 50, 110);
+
+      // 1. Coincidence Counter Box 'C' (3D light-blue rectangular prism matching image_9ab6be.png) & Wires
+      const bw = 128;
+      const bh = 44;
+      const bdx = 14;
+      const bdy = -10;
+
+      ctx.save();
+      // Left wire: D_i -> C
+      ctx.strokeStyle = state.coincFlashAlpha > 0.1 ? `rgba(16, 185, 129, ${0.4 + 0.6 * state.coincFlashAlpha})` : '#1e293b';
+      ctx.lineWidth = state.coincFlashAlpha > 0.1 ? 3.2 : 2;
+      ctx.beginPath();
+      ctx.moveTo(diX - 10, diY - 26);
+      ctx.lineTo(diX - 10, boxCY + bh / 2);
+      ctx.lineTo(boxCX - bw / 2, boxCY + bh / 2);
+      ctx.stroke();
+
+      // Right wire: D_s (moving with detector) -> C
+      ctx.beginPath();
+      ctx.moveTo(detScreenX + 12, detScreenY - 16);
+      ctx.lineTo(boxCX + bw / 2 + bdx, boxCY + bh / 2 - 4);
+      ctx.stroke();
+
+      // Electrical pulses along wires
+      state.wirePulses.forEach(p => {
+        const t = p.t;
+        // Left pulse
+        const lx = (diX - 10) + ((boxCX - bw / 2) - (diX - 10)) * t;
+        const ly = boxCY + bh / 2;
+        ctx.fillStyle = '#10b981';
+        ctx.beginPath();
+        ctx.arc(lx, ly, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Right pulse
+        const rx = (detScreenX + 12) + ((boxCX + bw / 2 + bdx) - (detScreenX + 12)) * t;
+        const ry = (detScreenY - 16) + ((boxCY + bh / 2 - 4) - (detScreenY - 16)) * t;
+        ctx.beginPath();
+        ctx.arc(rx, ry, 5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 3D Coincidence Box 'C'
+      ctx.fillStyle = '#bae6fd';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.8;
+      // Top face
+      ctx.beginPath();
+      ctx.moveTo(boxCX - bw / 2, boxCY);
+      ctx.lineTo(boxCX - bw / 2 + bdx, boxCY + bdy);
+      ctx.lineTo(boxCX + bw / 2 + bdx, boxCY + bdy);
+      ctx.lineTo(boxCX + bw / 2, boxCY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Right side face
+      ctx.fillStyle = '#7dd3fc';
+      ctx.beginPath();
+      ctx.moveTo(boxCX + bw / 2, boxCY);
+      ctx.lineTo(boxCX + bw / 2 + bdx, boxCY + bdy);
+      ctx.lineTo(boxCX + bw / 2 + bdx, boxCY + bh + bdy);
+      ctx.lineTo(boxCX + bw / 2, boxCY + bh);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Front face
+      ctx.fillStyle = state.coincFlashAlpha > 0.1
+        ? `rgba(167, 243, 208, ${0.45 + 0.55 * state.coincFlashAlpha})`
+        : '#e0f2fe';
+      ctx.beginPath();
+      ctx.rect(boxCX - bw / 2, boxCY, bw, bh);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 24px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('C', boxCX, boxCY + bh / 2 + 1);
+      ctx.restore();
+
+      // 2. Purple Pump Laser Beam (Bottom-left -> Mask -> Lens -> Crystal -> Focus -> Far-field)
+      ctx.save();
+      // Segment 1: Source to Mask
+      const pGrad1 = ctx.createLinearGradient(pumpStartX - 30, pumpStartY - 30, pumpStartX + 30, pumpStartY + 30);
+      pGrad1.addColorStop(0, '#6b21a8');
+      pGrad1.addColorStop(0.5, '#9333ea');
+      pGrad1.addColorStop(1, '#581c87');
+      ctx.fillStyle = pGrad1;
+
+      ctx.beginPath();
+      ctx.moveTo(pumpStartX - 32, pumpStartY - 24);
+      ctx.lineTo(maskX - 32, maskY - 24);
+      ctx.lineTo(maskX + 32, maskY + 24);
+      ctx.lineTo(pumpStartX + 32, pumpStartY + 24);
+      ctx.closePath();
+      ctx.fill();
+
+      // Pump source end cap ellipse
+      ctx.fillStyle = '#7e22ce';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(pumpStartX, pumpStartY, 38, 22, -0.58, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Segment 2: Mask to Lens (structured beam)
+      ctx.fillStyle = 'rgba(126, 34, 206, 0.85)';
+      ctx.beginPath();
+      ctx.moveTo(maskX - 28, maskY - 21);
+      ctx.lineTo(lensX - 28, lensY - 21);
+      ctx.lineTo(lensX + 28, lensY + 21);
+      ctx.lineTo(maskX + 28, maskY + 21);
+      ctx.closePath();
+      ctx.fill();
+
+      // Segment 3: Lens converging through Crystal to waist and expanding to Far-Field plane
+      const waistX = (crystalX + farPumpX) * 0.5 + 12;
+      const waistY = (crystalY + farPumpY) * 0.5 - 12;
+
+      ctx.fillStyle = 'rgba(126, 34, 206, 0.82)';
+      ctx.beginPath();
+      ctx.moveTo(lensX - 28, lensY - 21);
+      ctx.lineTo(waistX, waistY);
+      ctx.lineTo(lensX + 28, lensY + 21);
+      ctx.closePath();
+      ctx.fill();
+
+      // Expanding unconverted pump beam from waist to far-field mask image
+      ctx.fillStyle = 'rgba(126, 34, 206, 0.72)';
+      ctx.beginPath();
+      ctx.moveTo(waistX, waistY);
+      ctx.lineTo(farPumpX - 18, farPumpY - 14);
+      ctx.lineTo(farPumpX + 18, farPumpY + 14);
+      ctx.closePath();
+      ctx.fill();
+
+      // Far-field transferred pump glyph at end of purple beam
+      drawMaskGlyph(ctx, farPumpX + 8, farPumpY - 8, 25, '#7e22ce', '#cbd5e1');
+      ctx.fillStyle = '#6b21a8';
+      ctx.font = '700 11px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('Pump Far-Field', farPumpX + 28, farPumpY - 10);
+      ctx.fillText('Angular Spectrum', farPumpX + 28, farPumpY + 3);
+      ctx.restore();
+
+      // 3. Spatial Aperture / Mask Plate in the Pump Beam
+      drawSpatialMaskPlate(maskX, maskY);
+
+      // 4. Focusing / Transfer Lens
+      drawTransferLens(lensX, lensY);
+
+      // 5. Down-Converted Red/Coral Signal & Idler Cones from Crystal
+      ctx.save();
+      // Left cone: Crystal -> Fixed Idler Detector D_i
+      const idlerGrad = ctx.createLinearGradient(crystalX, crystalY, diX, diY);
+      idlerGrad.addColorStop(0, 'rgba(234, 88, 12, 0.62)');
+      idlerGrad.addColorStop(1, 'rgba(249, 115, 22, 0.42)');
+      ctx.fillStyle = idlerGrad;
+      ctx.beginPath();
+      ctx.moveTo(crystalX - 14, crystalY + 4);
+      ctx.lineTo(crystalX + 10, crystalY - 8);
+      ctx.lineTo(diX + 16, diY + 4);
+      ctx.lineTo(diX - 16, diY + 12);
+      ctx.closePath();
+      ctx.fill();
+
+      // Right cone: Crystal -> Scanning Signal Detector Plane (x, y)
+      const sigGrad = ctx.createLinearGradient(crystalX, crystalY, dsCenterX, dsCenterY);
+      sigGrad.addColorStop(0, 'rgba(234, 88, 12, 0.56)');
+      sigGrad.addColorStop(1, 'rgba(249, 115, 22, 0.32)');
+      ctx.fillStyle = sigGrad;
+      ctx.beginPath();
+      ctx.moveTo(crystalX - 8, crystalY - 8);
+      ctx.lineTo(crystalX + 16, crystalY + 10);
+      ctx.lineTo(dsCenterX + 36, dsCenterY + 28);
+      ctx.lineTo(dsCenterX - 36, dsCenterY - 28);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // 6. 3D Light-Blue Nonlinear Crystal (BBO)
+      drawBBOClientCrystal(crystalX, crystalY);
+
+      // 7. Fixed Idler Detector (Upper-Left)
+      drawIdlerDetector(diX, diY);
+
+      // 8. Scanning Signal Detector with x-y Crosshair Stage (Upper-Right)
+      drawScanningSignalDetector(dsCenterX, dsCenterY, dsSpanX, dsSpanY, detScreenX, detScreenY);
+
+      // 9. Animated Pump & Down-Converted Photon Packets
+      drawAnimatedPhotons(pumpStartX, pumpStartY, maskX, maskY, lensX, lensY, crystalX, crystalY, diX, diY, dsCenterX, dsCenterY, dsSpanX, dsSpanY);
+
+      // 10. Mini 3D Waterfall Coincidence Inset inside Schematic (matching image_9ab6be.png lower-right of setup)
+      drawMini3DInset();
+    }
+
+    function drawSpatialMaskPlate(mx, my) {
+      const w = 78;
+      const h = 68;
+      const dx = 8;
+      const dy = -6;
+
+      ctx.save();
+      // 3D dark teal/slate frame matching image_9ab6be.png
+      ctx.fillStyle = '#0f292e';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.8;
+
+      // Top edge
+      ctx.beginPath();
+      ctx.moveTo(mx - w / 2, my - h / 2);
+      ctx.lineTo(mx - w / 2 + dx, my - h / 2 + dy);
+      ctx.lineTo(mx + w / 2 + dx, my - h / 2 + dy);
+      ctx.lineTo(mx + w / 2, my - h / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Right edge
+      ctx.beginPath();
+      ctx.moveTo(mx + w / 2, my - h / 2);
+      ctx.lineTo(mx + w / 2 + dx, my - h / 2 + dy);
+      ctx.lineTo(mx + w / 2 + dx, my + h / 2 + dy);
+      ctx.lineTo(mx + w / 2, my + h / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Front dark plate
+      ctx.fillStyle = '#133a40';
+      ctx.fillRect(mx - w / 2, my - h / 2, w, h);
+      ctx.strokeRect(mx - w / 2, my - h / 2, w, h);
+
+      // Circular beam aperture window on the mask
+      ctx.fillStyle = state.inverted ? '#d8b4fe' : '#3b2f63';
+      ctx.beginPath();
+      ctx.ellipse(mx, my, 32, 26, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Draw current mask aperture cutout
+      drawMaskGlyph(
+        ctx,
+        mx,
+        my,
+        30,
+        state.inverted ? '#133a40' : '#e9d5ff',
+        '#ffffff'
+      );
+
+      ctx.fillStyle = '#1e293b';
+      ctx.font = '700 12px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(`Mask "${state.mask}"`, mx + w / 2 + 16, my - 2);
+      ctx.fillStyle = '#64748b';
+      ctx.font = '500 11px Inter, sans-serif';
+      ctx.fillText('Pump Aperture', mx + w / 2 + 16, my + 13);
+      ctx.restore();
+    }
+
+    function drawTransferLens(lx, ly) {
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(-0.56);
+
+      // Translucent glass biconvex lens disc matching image_9ab6be.png
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.58)';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.8;
+
+      ctx.beginPath();
+      ctx.ellipse(4, -3, 52, 24, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.65)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 52, 24, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+
+      ctx.fillStyle = '#1e293b';
+      ctx.font = '700 12px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('Transfer Lens', lx + 52, ly + 8);
+    }
+
+    function drawBBOClientCrystal(cx, cy) {
+      const w = 104;
+      const h = 88;
+      const dx = 18;
+      const dy = -14;
+
+      ctx.save();
+      // Top face
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.55)';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx - w / 2, cy - h / 2);
+      ctx.lineTo(cx - w / 2 + dx, cy - h / 2 + dy);
+      ctx.lineTo(cx + w / 2 + dx, cy - h / 2 + dy);
+      ctx.lineTo(cx + w / 2, cy - h / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Right face
+      ctx.fillStyle = 'rgba(125, 211, 252, 0.52)';
+      ctx.beginPath();
+      ctx.moveTo(cx + w / 2, cy - h / 2);
+      ctx.lineTo(cx + w / 2 + dx, cy - h / 2 + dy);
+      ctx.lineTo(cx + w / 2 + dx, cy + h / 2 + dy);
+      ctx.lineTo(cx + w / 2, cy + h / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Front face
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.58)';
+      ctx.fillRect(cx - w / 2, cy - h / 2, w, h);
+      ctx.strokeRect(cx - w / 2, cy - h / 2, w, h);
+
+      // Subtle nonlinear interaction glow inside BBO
+      const pulse = 0.8 + 0.2 * Math.sin(state.time * 6);
+      const glow = ctx.createRadialGradient(cx + 4, cy - 2, 2, cx + 4, cy - 2, 26 * pulse);
+      glow.addColorStop(0, 'rgba(234, 88, 12, 0.85)');
+      glow.addColorStop(0.55, 'rgba(147, 51, 234, 0.45)');
+      glow.addColorStop(1, 'rgba(147, 51, 234, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx + 4, cy - 2, 26 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '700 12px Inter, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('Nonlinear Crystal', cx - w / 2 - 12, cy - 2);
+      ctx.fillStyle = '#64748b';
+      ctx.font = '500 11px Inter, sans-serif';
+      ctx.fillText('(SPDC: qₛ + qᵢ = qₚ)', cx - w / 2 - 12, cy + 13);
+      ctx.restore();
+    }
+
+    function drawIdlerDetector(diX, diY) {
+      ctx.save();
+      ctx.translate(diX, diY);
+      ctx.rotate(-0.28);
+
+      // Light-blue cylindrical body matching image_9ab6be.png
+      ctx.fillStyle = '#bae6fd';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-16, -28);
+      ctx.lineTo(-16, 8);
+      ctx.arc(0, 8, 16, Math.PI, 0, true);
+      ctx.lineTo(16, -28);
+      ctx.arc(0, -28, 16, 0, Math.PI, true);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Coral/orange sensor face
+      ctx.fillStyle = '#ea580c';
+      ctx.beginPath();
+      ctx.arc(0, 8, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '700 13px Inter, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('Dᵢ (Fixed)', diX - 24, diY - 8);
+      ctx.fillStyle = '#64748b';
+      ctx.font = '500 11px Inter, sans-serif';
+      ctx.fillText('qᵢ ≈ 0 Reference', diX - 24, diY + 7);
+    }
+
+    function drawScanningSignalDetector(cx, cy, spanX, spanY, detX, detY) {
+      ctx.save();
+      // Red/orange beam spot in the signal detection plane
+      ctx.fillStyle = 'rgba(234, 88, 12, 0.55)';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 42, 32, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Faint ghost outline of mask inside signal beam to show latent angular spectrum
+      drawMaskGlyph(ctx, cx, cy, 34, 'rgba(255, 237, 213, 0.28)');
+
+      // Black x-y crosshair axes centered on signal plane (matching image_9ab6be.png)
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.2;
+      // Horizontal x axis
+      ctx.beginPath();
+      ctx.moveTo(cx - 64, cy);
+      ctx.lineTo(cx + 64, cy);
+      ctx.stroke();
+      // Vertical y axis
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 58);
+      ctx.lineTo(cx, cy + 58);
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '700 14px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('x', cx + 70, cy + 4);
+      ctx.textAlign = 'center';
+      ctx.fillText('y', cx, cy - 66);
+
+      // Scanning cylindrical detector D_s positioned at (detX, detY)
+      ctx.save();
+      ctx.translate(detX, detY);
+      ctx.rotate(0.78);
+
+      ctx.fillStyle = '#bae6fd';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-14, -34);
+      ctx.lineTo(-14, 4);
+      ctx.arc(0, 4, 14, Math.PI, 0, true);
+      ctx.lineTo(14, -34);
+      ctx.arc(0, -34, 14, 0, Math.PI, true);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Active pinhole tip
+      ctx.fillStyle = state.coincFlashAlpha > 0.2 ? '#10b981' : '#f97316';
+      ctx.beginPath();
+      ctx.arc(0, 4, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '700 13px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('Dₛ(x, y)', cx + 56, cy - 34);
+      ctx.fillStyle = '#64748b';
+      ctx.font = '500 11px Inter, sans-serif';
+      ctx.fillText('Scanning Detector', cx + 56, cy - 19);
+      ctx.fillText('(drag to move)', cx + 56, cy - 5);
+      ctx.restore();
+    }
+
+    function drawAnimatedPhotons(pumpStartX, pumpStartY, maskX, maskY, lensX, lensY, crystalX, crystalY, diX, diY, dsCenterX, dsCenterY, dsSpanX, dsSpanY) {
+      ctx.save();
+      // 1. Pump photons traveling from source -> mask -> lens -> crystal
+      state.pumpPhotons.forEach(p => {
+        const t = p.progress;
+        const offU = p.u * 22;
+        const offV = p.v * 18;
+        let px, py;
+        if (t < 0.32) {
+          const s = t / 0.32;
+          px = pumpStartX + (maskX - pumpStartX) * s + offU;
+          py = pumpStartY + (maskY - pumpStartY) * s + offV;
+        } else if (t < 0.60) {
+          const s = (t - 0.32) / 0.28;
+          px = maskX + (lensX - maskX) * s + offU * (1 - 0.15 * s);
+          py = maskY + (lensY - maskY) * s + offV * (1 - 0.15 * s);
+        } else {
+          const s = (t - 0.60) / 0.40;
+          px = lensX + (crystalX - lensX) * s + offU * 0.85 * (1 - 0.55 * s);
+          py = lensY + (crystalY - lensY) * s + offV * 0.85 * (1 - 0.55 * s);
+        }
+
+        ctx.fillStyle = p.transmitted
+          ? `rgba(147, 51, 234, ${0.95 * p.alpha})`
+          : `rgba(148, 163, 184, ${0.85 * p.alpha})`;
+        ctx.beginPath();
+        ctx.arc(px, py, 4.3, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 2. Down-converted signal & idler photon pairs from crystal to detectors
+      state.downPhotons.forEach(p => {
+        const t = p.progress;
+        // Idler photon -> fixed D_i
+        const ix = crystalX + (diX - crystalX) * t;
+        const iy = crystalY + (diY - crystalY) * t;
+        ctx.fillStyle = 'rgba(234, 88, 12, 0.95)';
+        ctx.beginPath();
+        ctx.arc(ix, iy, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Signal photon -> (u, v) on signal detection plane
+        const targetX = dsCenterX + p.u * dsSpanX;
+        const targetY = dsCenterY - p.v * dsSpanY;
+        const sx = crystalX + (targetX - crystalX) * t;
+        const sy = crystalY + (targetY - crystalY) * t;
+        ctx.fillStyle = 'rgba(234, 88, 12, 0.95)';
+        ctx.beginPath();
+        ctx.arc(sx, sy, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+    }
+
+    // Mini 3D isometric waterfall inset inside the left schematic (matching image_9ab6be.png lower-right)
+    function drawMini3DInset() {
+      const ox = 640;
+      const oy = 635;
+      const w = 175;
+      const h = 105;
+      const depthX = 68;
+      const depthY = -52;
+
+      ctx.save();
+      // Arrow pointing from mini 3D plot up to the signal detector plane (matching image_9ab6be.png)
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(845, 425);
+      ctx.lineTo(800, 355);
+      ctx.stroke();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.moveTo(798, 352);
+      ctx.lineTo(801, 366);
+      ctx.lineTo(811, 360);
+      ctx.closePath();
+      ctx.fill();
+
+      // Back wall
+      ctx.fillStyle = 'rgba(203, 213, 225, 0.45)';
+      ctx.beginPath();
+      ctx.moveTo(ox + depthX, oy + depthY);
+      ctx.lineTo(ox + depthX + w, oy + depthY);
+      ctx.lineTo(ox + depthX + w, oy + depthY - h);
+      ctx.lineTo(ox + depthX, oy + depthY - h);
+      ctx.closePath();
+      ctx.fill();
+
+      // Floor plane
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.65)';
+      ctx.beginPath();
+      ctx.moveTo(ox, oy);
+      ctx.lineTo(ox + w, oy);
+      ctx.lineTo(ox + w + depthX, oy + depthY);
+      ctx.lineTo(ox + depthX, oy + depthY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Axes C, x, y
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(ox, oy - h);
+      ctx.lineTo(ox, oy);
+      ctx.lineTo(ox + w, oy);
+      ctx.moveTo(ox, oy);
+      ctx.lineTo(ox + depthX, oy + depthY);
+      ctx.lineTo(ox + depthX + w, oy + depthY);
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '700 13px Inter, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('C', ox - 8, oy - h + 10);
+      ctx.textAlign = 'left';
+      ctx.fillText('x', ox + w - 12, oy + 17);
+      ctx.fillText('y', ox + depthX - 14, oy + depthY - 6);
+
+      // Draw stacked slice contours of the active mask on the mini 3D floor (matching the shaded 'C' slices in image_9ab6be.png)
+      const slices = 9;
+      for (let s = 0; s < slices; s++) {
+        const frac = s / (slices - 1);
+        const lift = frac * 22;
+        const shade = Math.round(195 - frac * 185);
+        ctx.save();
+        ctx.translate(ox + w * 0.52 + depthX * 0.42, oy + depthY * 0.42 - lift);
+        ctx.scale(1.15, 0.52);
+        drawMaskGlyph(ctx, 0, 0, 56, `rgb(${shade}, ${shade + 8}, ${shade + 12})`);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // Right Top Panel: High-Resolution 3D Isometric Surface / Waterfall Plot of C(x, y) or I_s(x, y)
+    function draw3DSurfacePanel() {
+      const { x, y, w, h } = PANEL_3D;
+      const isCoinc = state.viewMode === 'COINCIDENCE';
+      const grid = isCoinc ? state.coincGrid : state.singlesGrid;
+      const maxVal = Math.max(1, isCoinc ? state.maxCoincCell : state.maxSinglesCell);
+
+      ctx.save();
+      roundRect(ctx, x, y, w, h, 16);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Panel Header
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 15.5px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(
+        isCoinc
+          ? '3D Coincidence Distribution C(x, y) — Reconstructed Mask Image'
+          : '3D Single-Detector Intensity Iₛ(x, y) — Without Coincidence (No Image!)',
+        x + 20,
+        y + 28
+      );
+
+      ctx.fillStyle = isCoinc ? '#059669' : '#e11d48';
+      ctx.font = '600 12px Inter, sans-serif';
+      ctx.fillText(
+        isCoinc
+          ? 'Conditioning on idler detection projects out the pump mask spatial profile'
+          : 'Tracing over idler modes washes out spatial phase/amplitude correlations into a Gaussian',
+        x + 20,
+        y + 47
+      );
+
+      // Isometric 3D Box Geometry
+      const ox = x + 95;
+      const oy = y + h - 46;
+      const spanX = 310;
+      const depthX = 135;
+      const depthY = -105;
+      const maxZ = 165;
+
+      // Back wall
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(ox + depthX, oy + depthY);
+      ctx.lineTo(ox + depthX + spanX, oy + depthY);
+      ctx.lineTo(ox + depthX + spanX, oy + depthY - maxZ);
+      ctx.lineTo(ox + depthX, oy + depthY - maxZ);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Left wall
+      ctx.fillStyle = '#f1f5f9';
+      ctx.beginPath();
+      ctx.moveTo(ox, oy);
+      ctx.lineTo(ox + depthX, oy + depthY);
+      ctx.lineTo(ox + depthX, oy + depthY - maxZ);
+      ctx.lineTo(ox, oy - maxZ);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Base floor
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.moveTo(ox, oy);
+      ctx.lineTo(ox + spanX, oy);
+      ctx.lineTo(ox + spanX + depthX, oy + depthY);
+      ctx.lineTo(ox + depthX, oy + depthY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Horizontal Z gridlines on back & left walls
+      for (let g = 1; g <= 3; g++) {
+        const z = (g / 4) * maxZ;
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.beginPath();
+        ctx.moveTo(ox, oy - z);
+        ctx.lineTo(ox + depthX, oy + depthY - z);
+        ctx.lineTo(ox + depthX + spanX, oy + depthY - z);
+        ctx.stroke();
+      }
+
+      // Helper to project grid indices (ix in [0..GRID_N-1], iy in [0..GRID_N-1], normH in [0..1])
+      function proj(ix, iy, normH) {
+        const fx = ix / (GRID_N - 1);
+        // iy = 0 is back (+y), iy = GRID_N-1 is front (-y)
+        const fy = 1 - iy / (GRID_N - 1);
+        const sx = ox + fx * spanX + fy * depthX;
+        const sy = oy + fy * depthY - normH * maxZ;
+        return { sx, sy };
+      }
+
+      // Render back-to-front waterfall ribbons + wireframe mesh for crisp 3D surface visibility
+      for (let iy = 0; iy < GRID_N - 1; iy++) {
+        for (let ix = 0; ix < GRID_N - 1; ix++) {
+          const h00 = grid[iy * GRID_N + ix] / maxVal;
+          const h10 = grid[iy * GRID_N + (ix + 1)] / maxVal;
+          const h11 = grid[(iy + 1) * GRID_N + (ix + 1)] / maxVal;
+          const h01 = grid[(iy + 1) * GRID_N + ix] / maxVal;
+
+          const p00 = proj(ix, iy, h00);
+          const p10 = proj(ix + 1, iy, h10);
+          const p11 = proj(ix + 1, iy + 1, h11);
+          const p01 = proj(ix, iy + 1, h01);
+
+          const avgH = (h00 + h10 + h11 + h01) * 0.25;
+
+          ctx.beginPath();
+          ctx.moveTo(p00.sx, p00.sy);
+          ctx.lineTo(p10.sx, p10.sy);
+          ctx.lineTo(p11.sx, p11.sy);
+          ctx.lineTo(p01.sx, p01.sy);
+          ctx.closePath();
+
+          if (isCoinc) {
+            // Color ramp from pale slate/teal at base to deep purple/emerald-black peak (echoing image_9ab6be.png)
+            if (avgH < 0.04) {
+              ctx.fillStyle = 'rgba(241, 245, 249, 0.72)';
+            } else {
+              const r = Math.round(140 - avgH * 125);
+              const g = Math.round(95 + avgH * 110);
+              const b = Math.round(215 - avgH * 85);
+              ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+            }
+          } else {
+            // Warm coral/amber Gaussian dome for singles
+            const r = Math.round(248 - avgH * 25);
+            const g = Math.round(230 - avgH * 145);
+            const b = Math.round(220 - avgH * 165);
+            ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+          }
+          ctx.fill();
+
+          if (avgH > 0.03) {
+            ctx.strokeStyle = 'rgba(15, 23, 42, 0.16)';
+            ctx.lineWidth = 0.6;
+            ctx.stroke();
+          }
+        }
+      }
+
+      // Foreground axes C, x, y
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(ox, oy - maxZ - 8);
+      ctx.lineTo(ox, oy);
+      ctx.lineTo(ox + spanX + 10, oy);
+      ctx.moveTo(ox, oy);
+      ctx.lineTo(ox + depthX, oy + depthY);
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 14px Inter, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(isCoinc ? 'C(x,y)' : 'Iₛ(x,y)', ox - 10, oy - maxZ + 2);
+      ctx.textAlign = 'left';
+      ctx.fillText('x', ox + spanX + 16, oy + 4);
+      ctx.fillText('y', ox + depthX - 18, oy + depthY - 8);
+
+      ctx.restore();
+    }
+
+    function get2DMapRect() {
+      const { x, y, h } = PANEL_2D;
+      const size = h - 54;
+      return {
+        x: x + 26,
+        y: y + 38,
+        size
+      };
+    }
+
+    // Right Bottom Panel: 2D Top-Down Coincidence Map + Physics Explanation Card
+    function draw2DMapAndPhysicsPanel() {
+      const { x, y, w, h } = PANEL_2D;
+      const isCoinc = state.viewMode === 'COINCIDENCE';
+      const grid = isCoinc ? state.coincGrid : state.singlesGrid;
+      const maxVal = Math.max(1, isCoinc ? state.maxCoincCell : state.maxSinglesCell);
+
+      ctx.save();
+      roundRect(ctx, x, y, w, h, 16);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 14.5px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(
+        isCoinc ? '2D Coincidence Map C(x, y)' : '2D Singles Map Iₛ(x, y)',
+        x + 22,
+        y + 25
+      );
+
+      const box = get2DMapRect();
+      const cellSize = box.size / GRID_N;
+
+      // Render 2D heatmap
+      for (let iy = 0; iy < GRID_N; iy++) {
+        for (let ix = 0; ix < GRID_N; ix++) {
+          const val = grid[iy * GRID_N + ix] / maxVal;
+          if (isCoinc) {
+            const r = Math.round(15 + val * 145);
+            const g = Math.round(23 + val * 215);
+            const b = Math.round(42 + val * 155);
+            ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+          } else {
+            const r = Math.round(30 + val * 220);
+            const g = Math.round(25 + val * 110);
+            const b = Math.round(40 + val * 30);
+            ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+          }
+          ctx.fillRect(
+            box.x + ix * cellSize,
+            box.y + iy * cellSize,
+            Math.ceil(cellSize),
+            Math.ceil(cellSize)
+          );
+        }
+      }
+
+      // Border around 2D map
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(box.x, box.y, box.size, box.size);
+
+      // Crosshair showing current D_s(x, y) detector position on the 2D map
+      const curX = box.x + ((state.detU + 1) / 2) * box.size;
+      const curY = box.y + ((1 - state.detV) / 2) * box.size;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(curX - 9, curY);
+      ctx.lineTo(curX + 9, curY);
+      ctx.moveTo(curX, curY - 9);
+      ctx.lineTo(curX, curY + 9);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(curX, curY, 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Right side of bottom card: Pedagogical Explanation & Equation Box
+      const textX = box.x + box.size + 22;
+      const textW = w - (box.size + 62);
+
+      roundRect(ctx, textX, box.y, textW, box.size, 12);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 13px Inter, sans-serif';
+      ctx.fillText('Angular-Spectrum Transfer Mechanism', textX + 14, box.y + 22);
+
+      // Equation pill
+      roundRect(ctx, textX + 14, box.y + 32, textW - 28, 34, 8);
+      ctx.fillStyle = '#f3e8ff';
+      ctx.fill();
+      ctx.fillStyle = '#6b21a8';
+      ctx.font = '700 12px JetBrains Mono, monospace';
+      ctx.fillText('Ψ(qₛ, qᵢ) ∝ Wₚ(qₛ + qᵢ)  ⇒  C(x,y) ∝ |T(x,y)|²', textX + 22, box.y + 53);
+
+      // Concise bullet explanations
+      ctx.fillStyle = '#334155';
+      ctx.font = '500 11.5px Inter, sans-serif';
+      const lines = [
+        '1. Pump Mask T(x,y): Imprints spatial structure onto',
+        '   the pump beam angular spectrum Wₚ(qₚ).',
+        '2. Phase Matching: Transverse momentum conservation',
+        '   (qₛ + qᵢ = qₚ) transfers Wₚ to the two-photon state.',
+        '3. Coincidence Conditioning: Fixing Dᵢ at qᵢ ≈ 0 and',
+        '   scanning Dₛ(x,y) reconstructs the mask image—even',
+        '   though neither down-converted beam passes the mask!'
+      ];
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, textX + 14, box.y + 84 + idx * 19);
+      });
+
+      ctx.restore();
+    }
+
+    // Main Animation Loop
+    let lastTimestamp = 0;
+    function animate(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
+      lastTimestamp = timestamp;
+
+      state.time += dt;
+
+      if (state.isPlaying) {
+        // Update scanning detector position
+        if (!state.isDraggingDet) {
+          if (state.scanMode === 'RASTER') {
+            // Systematic raster sweep across the 2D grid
+            state.rasterIdx = (state.rasterIdx + dt * 42 * state.pairRate) % (GRID_N * GRID_N);
+            const idx = Math.floor(state.rasterIdx);
+            const ix = idx % GRID_N;
+            const iy = Math.floor(idx / GRID_N);
+            state.detU = -1 + (2 * (ix + 0.5)) / GRID_N;
+            state.detV = 1 - (2 * (iy + 0.5)) / GRID_N;
+          } else {
+            // Smooth Lissajous / figure-8 exploration across signal plane
+            state.detU = 0.65 * Math.sin(state.time * 0.85);
+            state.detV = 0.65 * Math.sin(state.time * 1.17 + 0.6);
+          }
+        }
+
+        // Spawn pump photons
+        const spawnInterval = 0.14 / state.pairRate;
+        if (state.time - state.lastSpawnTime > spawnInterval) {
+          spawnPumpPhoton();
+          state.lastSpawnTime = state.time;
+        }
+
+        // Advance pump photons
+        for (let i = state.pumpPhotons.length - 1; i >= 0; i--) {
+          const p = state.pumpPhotons[i];
+          p.progress += dt * p.speed * Math.min(2.2, state.pairRate);
+
+          // Blocked at mask aperture (progress >= 0.32)
+          if (!p.transmitted && p.progress >= 0.32) {
+            p.alpha -= dt * 5.0;
+            if (p.alpha <= 0) {
+              state.pumpPhotons.splice(i, 1);
+            }
+            continue;
+          }
+
+          // Reaches BBO crystal -> down-converts into correlated signal-idler pair
+          if (p.progress >= 1.0) {
+            spawnDownConvertedPair(p.u, p.v);
+            state.pumpPhotons.splice(i, 1);
+          }
+        }
+
+        // Advance down-converted pairs
+        for (let i = state.downPhotons.length - 1; i >= 0; i--) {
+          const p = state.downPhotons[i];
+          p.progress += dt * p.speed * Math.min(2.2, state.pairRate);
+
+          if (!p.triggered && p.progress >= 1.0) {
+            p.triggered = true;
+            // Deposit count onto the 3D/2D coincidence distribution C(x, y)
+            depositCoincidence(p.u, p.v, 1);
+
+            // In Raster mode, check if photon landed near current detector position for extra visual pulse
+            const nearDet = Math.hypot(p.u - state.detU, p.v - state.detV) < 0.35;
+            if (state.scanMode === 'STOCHASTIC' || nearDet) {
+              if (state.scanMode === 'STOCHASTIC') {
+                state.detU = p.u;
+                state.detV = p.v;
+              }
+              state.wirePulses.push({ t: 0 });
+              state.coincFlashAlpha = 1.0;
+            }
+          }
+
+          if (p.progress >= 1.06) {
+            state.downPhotons.splice(i, 1);
+          }
+        }
+      }
+
+      // Advance electrical wire pulses & flash decay
+      for (let i = state.wirePulses.length - 1; i >= 0; i--) {
+        state.wirePulses[i].t += dt * 3.2;
+        if (state.wirePulses[i].t >= 1.0) {
+          state.wirePulses.splice(i, 1);
+        }
+      }
+      state.coincFlashAlpha = Math.max(0, state.coincFlashAlpha - dt * 2.4);
+
+      // Render logical 1600x816 scene scaled to physical canvas
+      ctx.save();
+      const scaleX = canvas.width / LOGICAL_W;
+      const scaleY = canvas.height / LOGICAL_H;
+      ctx.scale(scaleX, scaleY);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+      drawHeader();
+      drawSchematic();
+      draw3DSurfacePanel();
+      draw2DMapAndPhysicsPanel();
+
+      ctx.restore();
+      requestAnimationFrame(animate);
+    }
+
+    window.onload = function () {
+      syncMaskButtons();
+      seedInitialCounts();
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>

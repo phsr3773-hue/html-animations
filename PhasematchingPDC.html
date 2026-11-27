@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase Matching in Parametric Down-Conversion (PDC)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0b1120;
+      color: #f8fafc;
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    /* Strict 16:9 stage locked to viewport so nothing stretches or distorts */
+    .stage-16x9 {
+      width: min(100vw, calc(100vh * 16 / 9));
+      height: min(100vh, calc(100vw * 9 / 16));
+      aspect-ratio: 16 / 9;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: clamp(8px, 1.1vw, 18px);
+      box-sizing: border-box;
+      overflow: hidden;
+    }
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Custom sleek range sliders for projector visibility */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 8px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid #334155;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -6px;
+      height: 18px;
+      width: 18px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #f8fafc;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+  </style>
+</head>
+<body>
+  <div class="stage-16x9">
+
+  <!-- Top Lecture Header Bar -->
+  <header class="w-full flex flex-row items-center justify-between gap-2 pb-2 border-b border-slate-800 shrink-0">
+    <div>
+      <div class="flex items-center gap-2.5">
+        <span class="px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
+          Nonlinear &amp; Quantum Optics
+        </span>
+        <span id="statusBadge" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 transition-colors">
+          ● Phase-Matched (Δk = 0)
+        </span>
+      </div>
+      <h1 class="text-lg sm:text-xl lg:text-2xl font-bold tracking-tight text-white mt-0.5">
+        Phase Matching in Parametric Down-Conversion (PDC)
+      </h1>
+    </div>
+
+    <!-- Conservation Equations Pill -->
+    <div class="flex items-center gap-3 bg-slate-900/90 border border-slate-700/80 rounded-xl px-3.5 py-2 shadow-lg shrink-0">
+      <div class="text-xs sm:text-sm">
+        <span class="text-slate-400 block text-[10px] uppercase tracking-wider">Energy Conservation</span>
+        <span class="font-mono-tech font-semibold text-slate-100">
+          ω<sub>p</sub> = ω<sub>s</sub> + ω<sub>i</sub> &nbsp;|&nbsp; <span class="text-rose-400">λ<sub>s,i</sub> = 2λ<sub>p</sub></span>
+        </span>
+      </div>
+      <div class="h-7 w-px bg-slate-700"></div>
+      <div class="text-xs sm:text-sm">
+        <span class="text-slate-400 block text-[10px] uppercase tracking-wider">Momentum (Phase Matching)</span>
+        <span class="font-mono-tech font-semibold text-slate-100">
+          Δ<span class="italic">k</span> = <span class="text-indigo-400">k<sub>p</sub></span> − (<span class="text-rose-400">k<sub>s</sub></span> + <span class="text-amber-400">k<sub>i</sub></span>)<sub>z</sub>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Grid: Wave Canvas + Side Analytical Insets -->
+  <main class="w-full my-2 grid grid-cols-12 gap-3 flex-grow min-h-0 items-stretch">
+
+    <!-- Primary Simulation Canvas (8 cols on large screens) -->
+    <div class="col-span-8 bg-slate-900/80 border border-slate-700/80 rounded-2xl p-2.5 shadow-2xl flex flex-col justify-between min-h-0 relative overflow-hidden">
+      <!-- Top Legend Overlay -->
+      <div class="flex items-center justify-between gap-2 px-2 pb-1.5 text-xs border-b border-slate-800/80 shrink-0">
+        <div class="flex items-center gap-3.5">
+          <span class="flex items-center gap-1.5 font-medium text-indigo-300">
+            <span class="w-3 h-3 rounded-full bg-indigo-500 inline-block shadow-[0_0_8px_#6366f1]"></span>
+            Pump (405 nm, λ<sub>p</sub>)
+          </span>
+          <span class="flex items-center gap-1.5 font-medium text-rose-300">
+            <span class="w-3 h-3 rounded-full bg-rose-500 inline-block shadow-[0_0_8px_#f43f5e]"></span>
+            Signal (810 nm, 2λ<sub>p</sub>)
+          </span>
+          <span class="flex items-center gap-1.5 font-medium text-amber-300">
+            <span class="w-3 h-3 rounded-full bg-amber-500 inline-block shadow-[0_0_8px_#f59e0b]"></span>
+            Idler (810 nm, 2λ<sub>p</sub>)
+          </span>
+        </div>
+        <div class="text-xs font-mono-tech text-slate-400">
+          <span id="phaseLockNote" class="text-emerald-400 font-semibold">2 Pump crests = 1 Signal/Idler crest (Locked)</span>
+        </div>
+      </div>
+
+      <!-- Responsive High-DPI 16:9 Canvas Container -->
+      <div id="canvasContainer" class="relative w-full flex-grow min-h-0 my-1" style="aspect-ratio: 16 / 9;">
+        <canvas id="pdcCanvas" class="w-full h-full block rounded-xl"></canvas>
+      </div>
+
+      <!-- Bottom Pedagogical Callout -->
+      <div class="px-3 py-1.5 bg-slate-950/70 rounded-xl border border-slate-800 text-xs text-slate-300 flex items-center justify-between gap-2 shrink-0">
+        <p id="pedagogicalCaption" class="truncate">
+          <strong class="text-emerald-400">Constructive Interference:</strong> Because effective indices match (<span class="font-mono-tech">n<sub>p</sub> = n<sub>s,i</sub></span>), every 2nd Pump crest aligns with every Signal &amp; Idler crest across the crystal, growing wave amplitude linearly with <span class="font-mono-tech">z</span>.
+        </p>
+        <span class="font-mono-tech text-xs text-slate-400 shrink-0">
+          Efficiency: <strong id="effReadout" class="text-emerald-400 text-sm">100.0%</strong>
+        </span>
+      </div>
+    </div>
+
+    <!-- Right Analytical & Vector Insets (4 cols on large screens) -->
+    <div class="col-span-4 flex flex-col gap-3 min-h-0">
+
+      <!-- Inset 1: Wave-Vector Momentum Triangle (k_p = k_s + k_i) -->
+      <div class="bg-slate-900/80 border border-slate-700/80 rounded-2xl p-3 shadow-xl flex flex-col justify-between flex-1 min-h-0">
+        <div class="flex items-center justify-between mb-1 shrink-0">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-300">
+            Wave-Vector Diagram (<span class="font-mono-tech">k</span>-space)
+          </h2>
+          <span id="dkValueBadge" class="font-mono-tech text-xs px-2 py-0.5 rounded bg-slate-800 text-cyan-300 border border-slate-700">
+            Δk·L = 0.00π
+          </span>
+        </div>
+        <div id="vectorContainer" class="w-full flex-grow min-h-0 relative" style="aspect-ratio: 16 / 9;">
+          <canvas id="vectorCanvas" class="w-full h-full block rounded-lg bg-slate-950/60 border border-slate-800/80"></canvas>
+        </div>
+        <p class="text-[11px] text-slate-400 mt-1.5 leading-snug shrink-0">
+          Momentum closure <span class="font-mono-tech text-slate-200">k⃗<sub>p</sub> = k⃗<sub>s</sub> + k⃗<sub>i</sub></span> ensures all slices <span class="font-mono-tech text-slate-200">dz</span> emit in phase. Any mismatch <span class="font-mono-tech text-amber-300">Δk⃗ ≠ 0</span> causes phase slip.
+        </p>
+      </div>
+
+      <!-- Inset 2: Live sinc²(Δk·L / 2) Efficiency Curve -->
+      <div class="bg-slate-900/80 border border-slate-700/80 rounded-2xl p-3 shadow-xl flex flex-col justify-between flex-1 min-h-0">
+        <div class="flex items-center justify-between mb-1 shrink-0">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-300">
+            Phase-Matching Curve: sinc²(ΔkL / 2)
+          </h2>
+          <span class="font-mono-tech text-[11px] text-slate-400">I<sub>PDC</sub> ∝ L² sinc²(ΔkL/2)</span>
+        </div>
+        <div id="sincContainer" class="w-full flex-grow min-h-0 relative" style="aspect-ratio: 16 / 9;">
+          <canvas id="sincCanvas" class="w-full h-full block rounded-lg bg-slate-950/60 border border-slate-800/80"></canvas>
+        </div>
+        <p class="text-[11px] text-slate-400 mt-1.5 leading-snug shrink-0">
+          At <span class="font-mono-tech text-rose-300">Δk·L = ±2π</span>, a full cycle of phase slip occurs inside the crystal, causing complete destructive cancellation (<span class="font-mono-tech">0%</span> output).
+        </p>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Lecture Control Deck -->
+  <footer class="w-full bg-slate-900/95 border border-slate-700/90 rounded-2xl px-3.5 py-2.5 shadow-2xl shrink-0">
+    <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+
+      <!-- Mode Preset Buttons (4 cols) -->
+      <div class="md:col-span-4 flex flex-wrap items-center gap-2">
+        <button id="btnMatched" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 text-white shadow-lg shadow-emerald-950/60 border border-emerald-400/50 transition-all cursor-pointer">
+          Phase-Matched (Δk = 0)
+        </button>
+        <button id="btnUnmatched" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition-all cursor-pointer">
+          Normal Dispersion (Δk &gt; 0)
+        </button>
+      </div>
+
+      <!-- Continuous Mismatch Slider (4 cols) -->
+      <div class="md:col-span-4 flex flex-col gap-1">
+        <div class="flex justify-between items-center text-xs">
+          <span class="text-slate-300 font-medium">Phase Mismatch (<span class="font-mono-tech">Δk · L</span>)</span>
+          <span id="dkSliderLabel" class="font-mono-tech text-xs font-semibold text-cyan-300">0.00 π rad</span>
+        </div>
+        <input id="dkSlider" type="range" min="0" max="3.0" step="0.02" value="0" class="w-full" />
+        <div class="flex justify-between text-[10px] font-mono-tech text-slate-500 px-0.5">
+          <span>0 (Peak)</span>
+          <span>π (Coherence L<sub>c</sub>)</span>
+          <span>2π (Zero)</span>
+          <span>3π</span>
+        </div>
+      </div>
+
+      <!-- Playback, Geometry & Crest Highlight Controls (4 cols) -->
+      <div class="md:col-span-4 flex flex-wrap items-center justify-start md:justify-end gap-2">
+        <!-- Play / Freeze -->
+        <button id="btnPlayPause" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white border border-indigo-400/40 shadow-md transition-all flex items-center gap-1.5 cursor-pointer">
+          <span id="playPauseIcon">❚❚</span>
+          <span id="playPauseText">Freeze</span>
+        </button>
+
+        <!-- Step Phase when frozen -->
+        <button id="btnStep" title="Advance phase by 15°" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition-all cursor-pointer">
+          Step +φ
+        </button>
+
+        <!-- Highlight Crest Alignment Toggle -->
+        <button id="btnCrests" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-400/50 transition-all cursor-pointer">
+          Crest Lines: ON
+        </button>
+
+        <!-- Geometry Toggle (Non-Collinear vs Collinear) -->
+        <button id="btnGeometry" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition-all cursor-pointer">
+          Non-Collinear
+        </button>
+      </div>
+
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * Interactive Physics Simulation: Phase Matching in Parametric Down-Conversion (PDC)
+     * Emphasizes phase synchronization between Pump (lambda_p) and Signal/Idler (2 * lambda_p).
+     */
+    (function () {
+      // Canvas & Context references
+      const pdcCanvas = document.getElementById('pdcCanvas');
+      const pdcCtx = pdcCanvas.getContext('2d');
+
+      const vectorCanvas = document.getElementById('vectorCanvas');
+      const vectorCtx = vectorCanvas.getContext('2d');
+
+      const sincCanvas = document.getElementById('sincCanvas');
+      const sincCtx = sincCanvas.getContext('2d');
+
+      // UI Controls
+      const btnMatched = document.getElementById('btnMatched');
+      const btnUnmatched = document.getElementById('btnUnmatched');
+      const dkSlider = document.getElementById('dkSlider');
+      const dkSliderLabel = document.getElementById('dkSliderLabel');
+      const btnPlayPause = document.getElementById('btnPlayPause');
+      const playPauseIcon = document.getElementById('playPauseIcon');
+      const playPauseText = document.getElementById('playPauseText');
+      const btnStep = document.getElementById('btnStep');
+      const btnCrests = document.getElementById('btnCrests');
+      const btnGeometry = document.getElementById('btnGeometry');
+
+      // Status & Readout elements
+      const statusBadge = document.getElementById('statusBadge');
+      const phaseLockNote = document.getElementById('phaseLockNote');
+      const pedagogicalCaption = document.getElementById('pedagogicalCaption');
+      const effReadout = document.getElementById('effReadout');
+      const dkValueBadge = document.getElementById('dkValueBadge');
+
+      // Simulation state
+      const state = {
+        dkL_pi: 0.0,
+        phase: 0.0,
+        speed: 0.045,
+        isPlaying: true,
+        showCrestLines: true,
+        nonCollinear: true
+      };
+
+      // High-DPI 16:9 Logical Coordinate Resize Handler
+      // Uses a fixed 16:9 logical reference space (1600x900) so proportions, line weights,
+      // and wave crests never distort at any viewport size or 16:9 video capture resolution.
+      const LOGICAL_WIDTH = 1600;
+      const LOGICAL_HEIGHT = 900;
+      const CANVAS_SCALE_X = LOGICAL_WIDTH / 1000;
+      const CANVAS_SCALE_Y = LOGICAL_HEIGHT / 562.5;
+
+      function resizeCanvases() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        [
+          { canvas: pdcCanvas, container: document.getElementById('canvasContainer') },
+          { canvas: vectorCanvas, container: document.getElementById('vectorContainer') },
+          { canvas: sincCanvas, container: document.getElementById('sincContainer') }
+        ].forEach(({ canvas, container }) => {
+          const rect = container.getBoundingClientRect();
+          const targetWidth = Math.max(16, Math.floor(rect.width * dpr));
+          const targetHeight = Math.max(9, Math.round(targetWidth * (9 / 16)));
+          canvas.width = targetWidth;
+          canvas.height = targetHeight;
+          const ctx = canvas.getContext('2d');
+          // Map logical 16:9 coordinate space (1600 x 900) cleanly onto the physical 16:9 buffer
+          ctx.setTransform(
+            targetWidth / LOGICAL_WIDTH,
+            0,
+            0,
+            targetHeight / LOGICAL_HEIGHT,
+            0,
+            0
+          );
+          if (rect.height > 0 && Math.abs((rect.width / rect.height) - (16 / 9)) > 0.02) {
+            canvas.style.aspectRatio = '16 / 9';
+          }
+        });
+      }
+
+      window.addEventListener('resize', resizeCanvases);
+      resizeCanvases();
+
+      // Sinc^2(x) helper where x = (Delta k * L) / 2
+      function sincSquared(x) {
+        if (Math.abs(x) < 1e-6) return 1.0;
+        const val = Math.sin(x) / x;
+        return val * val;
+      }
+
+      // Update UI Readouts when parameters change
+      function updateUIState() {
+        const dkL = state.dkL_pi * Math.PI;
+        const eff = sincSquared(dkL / 2) * 100;
+
+        dkSlider.value = state.dkL_pi.toFixed(2);
+        dkSliderLabel.textContent = `${state.dkL_pi.toFixed(2)} π rad`;
+        dkValueBadge.textContent = `Δk·L = ${state.dkL_pi.toFixed(2)}π`;
+        effReadout.textContent = `${eff.toFixed(1)}%`;
+
+        if (state.dkL_pi < 0.05) {
+          // Phase-matched styling
+          btnMatched.className = "px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 text-white shadow-lg shadow-emerald-950/60 border border-emerald-400/50 transition-all cursor-pointer";
+          btnUnmatched.className = "px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition-all cursor-pointer";
+
+          statusBadge.className = "px-2.5 py-0.5 text-xs font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 transition-colors";
+          statusBadge.textContent = "● Phase-Matched (Δk = 0)";
+
+          phaseLockNote.className = "text-emerald-400 font-semibold";
+          phaseLockNote.textContent = "2 Pump crests = 1 Signal/Idler crest (Locked)";
+
+          effReadout.className = "text-emerald-400 text-sm";
+          pedagogicalCaption.innerHTML = `<strong class="text-emerald-400">Constructive Interference:</strong> Because effective refractive indices match (<span class="font-mono-tech">n<sub>p</sub> = n<sub>s,i</sub></span>), every 2nd Pump crest stays locked to every Signal &amp; Idler crest across the crystal, growing amplitude steadily.`;
+        } else {
+          // Unmatched / dispersive styling
+          btnMatched.className = "px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition-all cursor-pointer";
+          btnUnmatched.className = "px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-amber-600 text-white shadow-lg shadow-amber-950/60 border border-amber-400/50 transition-all cursor-pointer";
+
+          statusBadge.className = "px-2.5 py-0.5 text-xs font-semibold rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 transition-colors";
+          statusBadge.textContent = `▲ Phase Mismatch (Δk·L = ${state.dkL_pi.toFixed(2)}π)`;
+
+          phaseLockNote.className = "text-amber-400 font-semibold";
+          phaseLockNote.textContent = "Higher n_p shortens Pump λ inside crystal → Crests drift out of sync!";
+
+          effReadout.className = eff < 15 ? "text-rose-400 text-sm" : "text-amber-300 text-sm";
+          pedagogicalCaption.innerHTML = `<strong class="text-amber-400">Phase Slip &amp; Destructive Interference:</strong> In normal dispersion (<span class="font-mono-tech">n<sub>p</sub> &gt; n<sub>s,i</sub></span>), the Pump wave compresses inside the crystal (<span class="font-mono-tech">k<sub>p</sub> &gt; k<sub>s</sub> + k<sub>i</sub></span>). Newly emitted pairs drift out of phase, capping or cancelling the output.`;
+        }
+      }
+
+      // Event Listeners
+      btnMatched.addEventListener('click', () => {
+        state.dkL_pi = 0.0;
+        updateUIState();
+      });
+
+      btnUnmatched.addEventListener('click', () => {
+        state.dkL_pi = 2.0; // Default to first zero (full 2pi slip) for dramatic teaching contrast
+        updateUIState();
+      });
+
+      dkSlider.addEventListener('input', (e) => {
+        state.dkL_pi = parseFloat(e.target.value);
+        updateUIState();
+      });
+
+      btnPlayPause.addEventListener('click', () => {
+        state.isPlaying = !state.isPlaying;
+        playPauseIcon.textContent = state.isPlaying ? "❚❚" : "▶";
+        playPauseText.textContent = state.isPlaying ? "Freeze" : "Resume";
+        btnPlayPause.className = state.isPlaying
+          ? "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white border border-indigo-400/40 shadow-md transition-all flex items-center gap-1.5 cursor-pointer"
+          : "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-rose-600 hover:bg-rose-500 text-white border border-rose-400/40 shadow-md transition-all flex items-center gap-1.5 cursor-pointer";
+      });
+
+      btnStep.addEventListener('click', () => {
+        if (state.isPlaying) {
+          state.isPlaying = false;
+          playPauseIcon.textContent = "▶";
+          playPauseText.textContent = "Resume";
+        }
+        state.phase += Math.PI / 6;
+      });
+
+      btnCrests.addEventListener('click', () => {
+        state.showCrestLines = !state.showCrestLines;
+        btnCrests.textContent = state.showCrestLines ? "Crest Lines: ON" : "Crest Lines: OFF";
+        btnCrests.className = state.showCrestLines
+          ? "px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-400/50 transition-all cursor-pointer"
+          : "px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 text-slate-400 border border-slate-600 transition-all cursor-pointer";
+      });
+
+      btnGeometry.addEventListener('click', () => {
+        state.nonCollinear = !state.nonCollinear;
+        btnGeometry.textContent = state.nonCollinear ? "Non-Collinear" : "Collinear";
+      });
+
+      // =========================================================================
+      // 1. MAIN WAVE & CRYSTAL RENDERER (16:9 Logical Space: 1600 x 900)
+      // =========================================================================
+      function drawMainSimulation() {
+        const w = LOGICAL_WIDTH;
+        const h = LOGICAL_HEIGHT;
+        pdcCtx.clearRect(0, 0, w, h);
+
+        // Background subtle laboratory grid
+        pdcCtx.strokeStyle = 'rgba(30, 41, 59, 0.45)';
+        pdcCtx.lineWidth = 1.4;
+        const gridStep = 48;
+        for (let x = 0; x <= w; x += gridStep) {
+          pdcCtx.beginPath();
+          pdcCtx.moveTo(x, 0);
+          pdcCtx.lineTo(x, h);
+          pdcCtx.stroke();
+        }
+        for (let y = 0; y <= h; y += gridStep) {
+          pdcCtx.beginPath();
+          pdcCtx.moveTo(0, y);
+          pdcCtx.lineTo(w, y);
+          pdcCtx.stroke();
+        }
+
+        // Optical axis (z-axis)
+        const midY = h * 0.50;
+        pdcCtx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+        pdcCtx.setLineDash([8, 8]);
+        pdcCtx.lineWidth = 1.5;
+        pdcCtx.beginPath();
+        pdcCtx.moveTo(24, midY);
+        pdcCtx.lineTo(w - 24, midY);
+        pdcCtx.stroke();
+        pdcCtx.setLineDash([]);
+
+        // Crystal geometry: positioned centrally in 16:9 stage
+        const crystalX = w * 0.30;
+        const crystalW = w * 0.34;
+        const crystalTop = h * 0.16;
+        const crystalH = h * 0.68;
+        const crystalEnd = crystalX + crystalW;
+        const depth3D = 28;
+
+        // Draw 3D Nonlinear Crystal (back-to-front translucent slab)
+        drawNonlinearCrystal(pdcCtx, crystalX, crystalTop, crystalW, crystalH, depth3D);
+
+        // Wave physics parameters in 16:9 logical coordinates
+        const cyclesInCrystal = 3.0;
+        const lambdaSI = crystalW / cyclesInCrystal; // Signal & Idler wavelength (logical px)
+        const kSI = (2 * Math.PI) / lambdaSI;
+
+        // Pump vacuum wavelength = lambdaSI / 2 (twice the frequency!)
+        const lambdaP_vac = lambdaSI / 2;
+        const kP_vac = (2 * Math.PI) / lambdaP_vac; // = 2 * kSI
+
+        // Inside the crystal: kP_crys = 2 * kSI + Delta_k
+        const dk = (state.dkL_pi * Math.PI) / crystalW;
+        const kP_crys = 2 * kSI + dk;
+
+        // Temporal frequencies: omega_p = 2 * omega_s = 2 * omega_i
+        const phiP = state.phase;
+        const phiSI = state.phase * 0.5;
+
+        function getPumpSpatialPhase(x) {
+          if (x <= crystalX) {
+            return kP_vac * (x - crystalX);
+          } else if (x <= crystalEnd) {
+            return kP_crys * (x - crystalX);
+          } else {
+            return kP_crys * crystalW + kP_vac * (x - crystalEnd);
+          }
+        }
+
+        function getSISpatialPhase(x) {
+          return kSI * (x - crystalX);
+        }
+
+        const maxOutAmp = 98;
+        function getSIAmplitude(x) {
+          if (x <= crystalX) return 0;
+          const z = Math.min(x - crystalX, crystalW);
+          const u = z / crystalW;
+          const arg = (dk * z) / 2;
+          const envelope = u * Math.abs(Math.abs(arg) < 1e-6 ? 1 : Math.sin(arg) / arg);
+          return maxOutAmp * envelope;
+        }
+
+        // -----------------------------------------------------------------------
+        // PHASE CREST SYNCHRONIZATION MARKERS (Pedagogical Highlight)
+        // -----------------------------------------------------------------------
+        if (state.showCrestLines) {
+          const startM = Math.ceil((-phiSI) / (2 * Math.PI));
+          const endM = Math.floor((kSI * (w - 36 - crystalX) - phiSI) / (2 * Math.PI));
+
+          for (let m = startM; m <= endM; m++) {
+            const xCrest = crystalX + (phiSI + 2 * Math.PI * m) / kSI;
+            if (xCrest < crystalX || xCrest > w - 30) continue;
+
+            const pumpTotalPhase = getPumpSpatialPhase(xCrest) - phiP;
+            const pumpCrestAlignment = Math.cos(pumpTotalPhase);
+
+            const isAligned = pumpCrestAlignment > 0.92;
+            const lineColor = isAligned
+              ? 'rgba(52, 211, 153, 0.58)'
+              : 'rgba(251, 191, 36, 0.42)';
+
+            pdcCtx.save();
+            pdcCtx.strokeStyle = lineColor;
+            pdcCtx.lineWidth = isAligned ? 2.4 : 1.7;
+            pdcCtx.setLineDash([6, 6]);
+            pdcCtx.beginPath();
+            pdcCtx.moveTo(xCrest, crystalTop - 16);
+            pdcCtx.lineTo(xCrest, crystalTop + crystalH + 16);
+            pdcCtx.stroke();
+            pdcCtx.restore();
+
+            if (xCrest >= crystalX + 4 && xCrest <= crystalEnd + 4) {
+              pdcCtx.fillStyle = isAligned ? '#34d399' : '#fbbf24';
+              pdcCtx.beginPath();
+              pdcCtx.arc(xCrest, crystalTop - 16, 5.5, 0, Math.PI * 2);
+              pdcCtx.fill();
+            }
+          }
+        }
+
+        // -----------------------------------------------------------------------
+        // DRAW PUMP WAVE (Violet/Indigo, 405 nm, frequency 2*omega)
+        // -----------------------------------------------------------------------
+        const pumpAmpBase = 84;
+        pdcCtx.save();
+        pdcCtx.lineWidth = 4.2;
+        pdcCtx.shadowColor = 'rgba(99, 102, 241, 0.65)';
+        pdcCtx.shadowBlur = 14;
+
+        const leftStart = 28;
+        const rightEnd = w - 32;
+
+        pdcCtx.beginPath();
+        for (let x = leftStart; x <= crystalEnd; x += 2) {
+          let amp = pumpAmpBase;
+          if (x > crystalX) {
+            const effRatio = sincSquared((state.dkL_pi * Math.PI) / 2);
+            const prog = (x - crystalX) / crystalW;
+            amp = pumpAmpBase * (1 - 0.28 * effRatio * prog);
+          }
+          const y = midY - amp * Math.cos(getPumpSpatialPhase(x) - phiP);
+          if (x === leftStart) pdcCtx.moveTo(x, y);
+          else pdcCtx.lineTo(x, y);
+        }
+        pdcCtx.strokeStyle = '#818cf8';
+        pdcCtx.stroke();
+
+        pdcCtx.beginPath();
+        for (let x = crystalEnd; x <= rightEnd; x += 3) {
+          const effRatio = sincSquared((state.dkL_pi * Math.PI) / 2);
+          const amp = pumpAmpBase * (1 - 0.28 * effRatio);
+          const y = midY - amp * Math.cos(getPumpSpatialPhase(x) - phiP);
+          if (x === crystalEnd) pdcCtx.moveTo(x, y);
+          else pdcCtx.lineTo(x, y);
+        }
+        pdcCtx.strokeStyle = 'rgba(129, 140, 248, 0.32)';
+        pdcCtx.lineWidth = 2.8;
+        pdcCtx.stroke();
+        pdcCtx.restore();
+
+        if (state.showCrestLines) {
+          for (let x = leftStart + 8; x <= crystalEnd; x += 2) {
+            const p0 = Math.sin(getPumpSpatialPhase(x - 1) - phiP);
+            const p1 = Math.sin(getPumpSpatialPhase(x + 1) - phiP);
+            const cVal = Math.cos(getPumpSpatialPhase(x) - phiP);
+            if (p0 <= 0 && p1 > 0 && cVal > 0.8) {
+              let amp = pumpAmpBase;
+              if (x > crystalX) {
+                const effRatio = sincSquared((state.dkL_pi * Math.PI) / 2);
+                amp = pumpAmpBase * (1 - 0.28 * effRatio * ((x - crystalX) / crystalW));
+              }
+              const yCrest = midY - amp;
+              pdcCtx.fillStyle = '#c7d2fe';
+              pdcCtx.beginPath();
+              pdcCtx.arc(x, yCrest, 5, 0, Math.PI * 2);
+              pdcCtx.fill();
+            }
+          }
+        }
+
+        // -----------------------------------------------------------------------
+        // DRAW SIGNAL & IDLER WAVES (Red & Amber, 810 nm, wavelength 2 * lambda_p)
+        // -----------------------------------------------------------------------
+        const branchSlope = state.nonCollinear ? 0.19 : 0.0;
+
+        function getSignalCenterY(x) {
+          if (x <= crystalX) return midY;
+          return midY - (x - crystalX) * branchSlope;
+        }
+
+        function getIdlerCenterY(x) {
+          if (x <= crystalX) return midY;
+          return midY + (x - crystalX) * branchSlope;
+        }
+
+        if (state.nonCollinear) {
+          pdcCtx.save();
+          pdcCtx.setLineDash([6, 6]);
+          pdcCtx.lineWidth = 1.8;
+
+          pdcCtx.strokeStyle = 'rgba(244, 63, 94, 0.35)';
+          pdcCtx.beginPath();
+          pdcCtx.moveTo(crystalX, midY);
+          pdcCtx.lineTo(rightEnd, getSignalCenterY(rightEnd));
+          pdcCtx.stroke();
+
+          pdcCtx.strokeStyle = 'rgba(245, 158, 11, 0.35)';
+          pdcCtx.beginPath();
+          pdcCtx.moveTo(crystalX, midY);
+          pdcCtx.lineTo(rightEnd, getIdlerCenterY(rightEnd));
+          pdcCtx.stroke();
+          pdcCtx.restore();
+        }
+
+        // Draw Signal Wave (Upper branch, Rose-Red)
+        pdcCtx.save();
+        pdcCtx.lineWidth = 4.2;
+        pdcCtx.strokeStyle = '#fb7185';
+        pdcCtx.shadowColor = 'rgba(244, 63, 94, 0.65)';
+        pdcCtx.shadowBlur = 14;
+        pdcCtx.beginPath();
+        for (let x = crystalX; x <= rightEnd; x += 2) {
+          const amp = getSIAmplitude(x);
+          const cy = getSignalCenterY(x);
+          const y = cy - amp * Math.cos(getSISpatialPhase(x) - phiSI);
+          if (x === crystalX) pdcCtx.moveTo(x, y);
+          else pdcCtx.lineTo(x, y);
+        }
+        pdcCtx.stroke();
+        pdcCtx.restore();
+
+        // Draw Idler Wave (Lower branch, Amber-Orange)
+        pdcCtx.save();
+        pdcCtx.lineWidth = 4.2;
+        pdcCtx.strokeStyle = '#fbbf24';
+        pdcCtx.shadowColor = 'rgba(245, 158, 11, 0.65)';
+        pdcCtx.shadowBlur = 14;
+        pdcCtx.beginPath();
+        for (let x = crystalX; x <= rightEnd; x += 2) {
+          const amp = getSIAmplitude(x);
+          const cy = getIdlerCenterY(x);
+          const y = cy - amp * Math.cos(getSISpatialPhase(x) - phiSI);
+          if (x === crystalX) pdcCtx.moveTo(x, y);
+          else pdcCtx.lineTo(x, y);
+        }
+        pdcCtx.stroke();
+        pdcCtx.restore();
+
+        if (state.showCrestLines) {
+          for (let x = crystalX + 6; x <= rightEnd - 6; x += 2) {
+            const s0 = Math.sin(getSISpatialPhase(x - 1) - phiSI);
+            const s1 = Math.sin(getSISpatialPhase(x + 1) - phiSI);
+            const cVal = Math.cos(getSISpatialPhase(x) - phiSI);
+            if (s0 <= 0 && s1 > 0 && cVal > 0.8) {
+              const amp = getSIAmplitude(x);
+              if (amp > 5) {
+                pdcCtx.fillStyle = '#ffe4e6';
+                pdcCtx.beginPath();
+                pdcCtx.arc(x, getSignalCenterY(x) - amp, 5.5, 0, Math.PI * 2);
+                pdcCtx.fill();
+
+                pdcCtx.fillStyle = '#fef3c7';
+                pdcCtx.beginPath();
+                pdcCtx.arc(x, getIdlerCenterY(x) - amp, 5.5, 0, Math.PI * 2);
+                pdcCtx.fill();
+              }
+            }
+          }
+        }
+
+        drawCrystalFrontOverlay(pdcCtx, crystalX, crystalTop, crystalW, crystalH, depth3D);
+        drawPhysicsAnnotations(pdcCtx, w, h, midY, crystalX, crystalW, crystalTop, crystalH, lambdaP_vac, lambdaSI);
+      }
+
+      // Draw translucent 3D Nonlinear Crystal body
+      function drawNonlinearCrystal(ctx, x, y, w, h, d) {
+        ctx.save();
+
+        // Back face
+        ctx.fillStyle = 'rgba(30, 58, 138, 0.16)';
+        ctx.strokeStyle = 'rgba(96, 165, 250, 0.25)';
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(x + d, y - d, w, h);
+        ctx.strokeRect(x + d, y - d, w, h);
+
+        // Top face polygon
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + d, y - d);
+        ctx.lineTo(x + w + d, y - d);
+        ctx.lineTo(x + w, y);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+        ctx.fill();
+        ctx.stroke();
+
+        // Right side face polygon
+        ctx.beginPath();
+        ctx.moveTo(x + w, y);
+        ctx.lineTo(x + w + d, y - d);
+        ctx.lineTo(x + w + d, y + h - d);
+        ctx.lineTo(x + w, y + h);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(14, 165, 233, 0.10)';
+        ctx.fill();
+        ctx.stroke();
+
+        // Main front face gradient
+        const grad = ctx.createLinearGradient(x, y, x + w, y + h);
+        grad.addColorStop(0, 'rgba(56, 189, 248, 0.16)');
+        grad.addColorStop(0.5, 'rgba(99, 102, 241, 0.10)');
+        grad.addColorStop(1, 'rgba(56, 189, 248, 0.18)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(x, y, w, h);
+
+        // Subtle internal crystal lattice planes
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.10)';
+        ctx.lineWidth = 1.4;
+        const planes = 6;
+        for (let i = 1; i < planes; i++) {
+          const px = x + (w * i) / planes;
+          ctx.beginPath();
+          pdcCtxLine(ctx, px, y, px, y + h);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      function pdcCtxLine(ctx, x1, y1, x2, y2) {
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+      }
+
+      // Crisp front frame & edge highlights for crystal
+      function drawCrystalFrontOverlay(ctx, x, y, w, h, d) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.55)';
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(x, y, w, h);
+
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.35)';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + d, y - d);
+        ctx.moveTo(x + w, y);
+        ctx.lineTo(x + w + d, y - d);
+        ctx.moveTo(x + w, y + h);
+        ctx.lineTo(x + w + d, y + h - d);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Crisp Physics Labels & Wavelength Callipers in 16:9 Logical Space
+      function drawPhysicsAnnotations(ctx, w, h, midY, cx, cw, cy, ch, lambdaP, lambdaSI) {
+        ctx.save();
+
+        // Crystal Label
+        ctx.fillStyle = '#bae6fd';
+        ctx.font = '600 22px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Nonlinear Crystal (χ⁽²⁾)', cx + cw / 2, cy + ch + 34);
+
+        ctx.fillStyle = '#7dd3fc';
+        ctx.font = '500 18px "JetBrains Mono", monospace';
+        ctx.fillText('Length L (e.g., BBO / PPLN)', cx + cw / 2, cy + ch + 58);
+
+        // Left Input Pump Label
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#a5b4fc';
+        ctx.font = '600 22px Inter, sans-serif';
+        ctx.fillText('Pump Beam (ωₚ)', 34, midY - 122);
+        ctx.fillStyle = '#818cf8';
+        ctx.font = '500 18px "JetBrains Mono", monospace';
+        ctx.fillText('λₚ = 405 nm', 34, midY - 96);
+
+        // Wavelength calliper bar for Pump (left side)
+        const barX1 = 40;
+        const barX2 = barX1 + lambdaP;
+        const barY = midY + 112;
+        if (barX2 < cx - 16) {
+          drawCaliper(ctx, barX1, barX2, barY, '#818cf8', 'λₚ');
+        }
+
+        // Right Output Labels (Signal & Idler)
+        const rightLabelX = w - 34;
+        ctx.textAlign = 'right';
+
+        const sigY = state.nonCollinear ? midY - 142 : midY - 115;
+        ctx.fillStyle = '#fda4af';
+        ctx.font = '600 22px Inter, sans-serif';
+        ctx.fillText('Signal (ωₛ = ωₚ / 2)', rightLabelX, sigY);
+        ctx.fillStyle = '#fb7185';
+        ctx.font = '500 18px "JetBrains Mono", monospace';
+        ctx.fillText('λₛ = 2λₚ (810 nm)', rightLabelX, sigY + 24);
+
+        const idlY = state.nonCollinear ? midY + 136 : midY + 112;
+        ctx.fillStyle = '#fcd34d';
+        ctx.font = '600 22px Inter, sans-serif';
+        ctx.fillText('Idler (ωᵢ = ωₚ / 2)', rightLabelX, idlY);
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = '500 18px "JetBrains Mono", monospace';
+        ctx.fillText('λᵢ = 2λₚ (810 nm)', rightLabelX, idlY + 24);
+
+        // Wavelength calliper bar for Signal/Idler (right side)
+        const outCaliperStart = cx + cw + 28;
+        const outCaliperEnd = outCaliperStart + lambdaSI;
+        if (outCaliperEnd < w - 28) {
+          drawCaliper(ctx, outCaliperStart, outCaliperEnd, h - 26, '#fb7185', '2λₚ');
+        }
+
+        ctx.restore();
+      }
+
+      // Utility: Draw horizontal wavelength measurement caliper
+      function drawCaliper(ctx, x1, x2, y, color, label) {
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = 2.2;
+
+        ctx.beginPath();
+        ctx.moveTo(x1, y - 8);
+        ctx.lineTo(x1, y + 8);
+        ctx.moveTo(x2, y - 8);
+        ctx.lineTo(x2, y + 8);
+        ctx.moveTo(x1, y);
+        ctx.lineTo(x2, y);
+        ctx.stroke();
+
+        ctx.font = '600 18px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(label, (x1 + x2) / 2, y - 10);
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 2. WAVE-VECTOR MOMENTUM DIAGRAM INSET (16:9 Logical Space: 1600 x 900)
+      // =========================================================================
+      function drawVectorInset() {
+        const w = LOGICAL_WIDTH;
+        const h = LOGICAL_HEIGHT;
+        vectorCtx.clearRect(0, 0, w, h);
+
+        const padX = 95;
+        const midY = h * 0.54;
+        const availW = w - padX * 2;
+
+        const kSumProj = availW * 0.72;
+        const halfProj = kSumProj * 0.5;
+        const halfSpreadY = state.nonCollinear ? h * 0.24 : 0;
+
+        const mismatchExtra = (state.dkL_pi / 3.0) * (availW * 0.24);
+        const kpLen = kSumProj + mismatchExtra;
+
+        const startX = padX;
+
+        const kpY = midY + (state.nonCollinear ? 42 : 52);
+        drawArrow(vectorCtx, startX, kpY, startX + kpLen, kpY, '#818cf8', 6.5);
+        vectorCtx.fillStyle = '#a5b4fc';
+        vectorCtx.font = '600 34px "JetBrains Mono", monospace';
+        vectorCtx.textAlign = 'center';
+        vectorCtx.fillText('k⃗ₚ', startX + kpLen * 0.5, kpY + 46);
+
+        const topY = midY - 36;
+        const midPtX = startX + halfProj;
+        const midPtY = topY - halfSpreadY;
+        drawArrow(vectorCtx, startX, topY, midPtX, midPtY, '#fb7185', 5.5);
+        vectorCtx.fillStyle = '#fda4af';
+        vectorCtx.fillText('k⃗ₛ', startX + halfProj * 0.45, midPtY - 18);
+
+        const sumTipX = startX + kSumProj;
+        drawArrow(vectorCtx, midPtX, midPtY, sumTipX, topY, '#fbbf24', 5.5);
+        vectorCtx.fillStyle = '#fcd34d';
+        vectorCtx.fillText('k⃗ᵢ', midPtX + halfProj * 0.55, midPtY - 18);
+
+        if (state.dkL_pi > 0.04) {
+          drawArrow(vectorCtx, sumTipX, kpY, startX + kpLen, kpY, '#34d399', 6);
+
+          vectorCtx.save();
+          vectorCtx.strokeStyle = 'rgba(52, 211, 153, 0.5)';
+          vectorCtx.setLineDash([8, 8]);
+          vectorCtx.lineWidth = 2.5;
+          vectorCtx.beginPath();
+          vectorCtx.moveTo(sumTipX, topY - 12);
+          vectorCtx.lineTo(sumTipX, kpY + 18);
+          vectorCtx.stroke();
+          vectorCtx.restore();
+
+          vectorCtx.fillStyle = '#34d399';
+          vectorCtx.font = '600 30px "JetBrains Mono", monospace';
+          vectorCtx.fillText('Δk⃗', sumTipX + mismatchExtra * 0.5, kpY - 22);
+        } else {
+          vectorCtx.fillStyle = '#34d399';
+          vectorCtx.font = '600 30px Inter, sans-serif';
+          vectorCtx.textAlign = 'right';
+          vectorCtx.fillText('Closed: Δk⃗ = 0', w - 42, 62);
+        }
+      }
+
+      // Arrow drawing helper
+      function drawArrow(ctx, x1, y1, x2, y2, color, width) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len = Math.hypot(dx, dy);
+        if (len < 4) return;
+
+        const angle = Math.atan2(dy, dx);
+        const headLen = Math.min(28, len * 0.35);
+
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = width;
+        ctx.lineCap = 'round';
+
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
+        ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 3. LIVE SINC^2(Delta k * L / 2) PHASE-MATCHING CURVE INSET (16:9 Logical)
+      // =========================================================================
+      function drawSincInset() {
+        const w = LOGICAL_WIDTH;
+        const h = LOGICAL_HEIGHT;
+        sincCtx.clearRect(0, 0, w, h);
+
+        const padL = 120;
+        const padR = 56;
+        const padT = 56;
+        const padB = 84;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+
+        const minPi = -3.0;
+        const maxPi = 3.0;
+
+        function mapX(piVal) {
+          return padL + ((piVal - minPi) / (maxPi - minPi)) * plotW;
+        }
+        function mapY(effVal) {
+          return padT + (1 - effVal) * plotH;
+        }
+
+        sincCtx.strokeStyle = 'rgba(71, 85, 105, 0.45)';
+        sincCtx.lineWidth = 2.4;
+
+        sincCtx.beginPath();
+        sincCtx.moveTo(padL, mapY(0));
+        sincCtx.lineTo(w - padR, mapY(0));
+        sincCtx.stroke();
+
+        sincCtx.setLineDash([8, 8]);
+        sincCtx.beginPath();
+        sincCtx.moveTo(padL, mapY(1));
+        sincCtx.lineTo(w - padR, mapY(1));
+        sincCtx.stroke();
+        sincCtx.setLineDash([]);
+
+        sincCtx.beginPath();
+        sincCtx.moveTo(mapX(0), padT);
+        sincCtx.lineTo(mapX(0), mapY(0));
+        sincCtx.stroke();
+
+        sincCtx.fillStyle = '#94a3b8';
+        sincCtx.font = '500 28px "JetBrains Mono", monospace';
+        sincCtx.textAlign = 'center';
+        [-2, 0, 2].forEach((tick) => {
+          const tx = mapX(tick);
+          sincCtx.fillText(tick === 0 ? '0' : `${tick}π`, tx, h - 24);
+        });
+
+        sincCtx.textAlign = 'right';
+        sincCtx.fillText('1.0', padL - 16, mapY(1) + 10);
+        sincCtx.fillText('0.0', padL - 16, mapY(0) + 9);
+
+        sincCtx.save();
+        sincCtx.beginPath();
+        const steps = 180;
+        for (let i = 0; i <= steps; i++) {
+          const piVal = minPi + (i / steps) * (maxPi - minPi);
+          const eff = sincSquared((piVal * Math.PI) / 2);
+          const px = mapX(piVal);
+          const py = mapY(eff);
+          if (i === 0) sincCtx.moveTo(px, py);
+          else sincCtx.lineTo(px, py);
+        }
+        sincCtx.strokeStyle = '#38bdf8';
+        sincCtx.lineWidth = 5.5;
+        sincCtx.stroke();
+
+        sincCtx.lineTo(mapX(maxPi), mapY(0));
+        sincCtx.lineTo(mapX(minPi), mapY(0));
+        sincCtx.closePath();
+        sincCtx.fillStyle = 'rgba(56, 189, 248, 0.12)';
+        sincCtx.fill();
+        sincCtx.restore();
+
+        const curEff = sincSquared((state.dkL_pi * Math.PI) / 2);
+        const curX = mapX(state.dkL_pi);
+        const curY = mapY(curEff);
+
+        sincCtx.save();
+        sincCtx.strokeStyle = 'rgba(244, 63, 94, 0.65)';
+        sincCtx.setLineDash([8, 8]);
+        sincCtx.lineWidth = 2.5;
+        sincCtx.beginPath();
+        sincCtx.moveTo(curX, curY);
+        sincCtx.lineTo(curX, mapY(0));
+        sincCtx.stroke();
+        sincCtx.restore();
+
+        sincCtx.save();
+        sincCtx.fillStyle = state.dkL_pi < 0.05 ? '#34d399' : '#fb7185';
+        sincCtx.strokeStyle = '#ffffff';
+        sincCtx.lineWidth = 4.5;
+        sincCtx.beginPath();
+        sincCtx.arc(curX, curY, 13, 0, Math.PI * 2);
+        sincCtx.fill();
+        sincCtx.stroke();
+        sincCtx.restore();
+      }
+
+      // =========================================================================
+      // MAIN ANIMATION LOOP
+      // =========================================================================
+      function animate() {
+        if (state.isPlaying) {
+          state.phase += state.speed;
+        }
+        drawMainSimulation();
+        drawVectorInset();
+        drawSincInset();
+        requestAnimationFrame(animate);
+      }
+
+      // Initialize UI & start loop on load
+      window.addEventListener('load', () => {
+        resizeCanvases();
+        updateUIState();
+        animate();
+      });
+    })();
+  </script>
+</body>
+</html>
